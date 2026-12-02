@@ -1329,6 +1329,8 @@ body{padding:0;display:flex;flex-direction:column;min-height:100vh;min-height:10
       ...['bird_1', 'bird_2'].map(f => ({ work: 'ROBOTBIRD', src: 'reel/' + f })),
       ...['dino_1', 'dino_2'].map(f => ({ work: '공룡', src: 'reel/' + f })),
       { work: '별 로고', src: 'reel/star_1' },
+      // stills turned into slow camera moves (tools/reel/kb.py: a 16:9 window that zooms and drifts but never leaves the panel)
+      ...['webtoon_1', 'webtoon_2', 'webtoon_3', 'webtoon_4'].map(f => ({ work: '웹툰', src: 'reel/' + f })),
     ],
   };
   // each clip is there as H.264 .mp4 and VP9 .webm (no extension in REEL): browsers without H.264 take the webm
