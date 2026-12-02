@@ -1329,7 +1329,13 @@ body{padding:0;display:flex;flex-direction:column;min-height:100vh;min-height:10
       ...['bird_1', 'bird_2'].map(f => ({ work: 'ROBOTBIRD', src: 'reel/' + f })),
       ...['dino_1', 'dino_2'].map(f => ({ work: '공룡', src: 'reel/' + f })),
       { work: '별 로고', src: 'reel/star_1' },
-      // renders (stills) go here as slow camera moves made with tools/reel/kb.py, once the files are in
+      ...[['SOULWANDER', 'soul', 3], ['과학을 합니다', 'sci', 3], ['사라질 사람', 'vanish', 2],
+          // webtoon: the strip scrolls down (tools/reel/scroll.py)
+          ['웹툰', 'webtoon', 4],
+          // renders (stills): slow camera moves that never show an edge (tools/reel/kb.py)
+          ['한옥·다보탑', 'hanok', 3], ['응원봉', 'stick', 2], ['REDSHIP', 'ship', 2],
+          ['홀', 'hall', 2], ['playground', 'play', 2], ['훈장', 'medal', 2]]
+        .flatMap(([work, k, n]) => Array.from({ length: n }, (_, i) => ({ work, src: `reel/${k}_${i + 1}` }))),
     ],
   };
   // each clip is there as H.264 .mp4 and VP9 .webm (no extension in REEL): browsers without H.264 take the webm
