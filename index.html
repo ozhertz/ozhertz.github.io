@@ -1267,7 +1267,7 @@ body{padding:0;display:flex;flex-direction:column;min-height:100vh;min-height:10
     if (!gl) return;
     const vs = `attribute vec2 p; varying vec2 v; void main(){ v = p * .5 + .5; gl_Position = vec4(p, 0., 1.); }`;
     const fs = `precision highp float; varying vec2 v; uniform sampler2D img;
-      uniform float dome, on; uniform vec2 res, off, size;
+      uniform float dome, on, noise, seed; uniform vec2 res, off, size;
       uniform vec3 rip[12]; uniform float ripR, ripK;
       void main(){
         vec2 px = vec2(v.x, 1. - v.y) * res;                 // output pixel, y down
@@ -1291,6 +1291,10 @@ body{padding:0;display:flex;flex-direction:column;min-height:100vh;min-height:10
         if (uv.x >= 0. && uv.x <= 1. && uv.y >= 0. && uv.y <= 1. && k > 0.) {
           col = mix(col, texture2D(img, uv).rgb, on);
         }
+        if (noise > 0.) {                                    // a channel change between reel clips: a moment of static
+          float n = fract(sin(dot(floor(px / 2.) + seed, vec2(12.9898, 78.233))) * 43758.5453);
+          col = mix(col, vec3(n * .55), noise);
+        }
         gl_FragColor = vec4(col, 1.);
       }`;
     const sh = (type, src) => { const o = gl.createShader(type); gl.shaderSource(o, src); gl.compileShader(o); return o; };
@@ -1299,7 +1303,7 @@ body{padding:0;display:flex;flex-direction:column;min-height:100vh;min-height:10
     const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
     const loc = gl.getAttribLocation(glProg, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-    for (const n of ['dome', 'on', 'res', 'off', 'size', 'ripR', 'ripK']) U[n] = gl.getUniformLocation(glProg, n);
+    for (const n of ['dome', 'on', 'res', 'off', 'size', 'ripR', 'ripK', 'noise', 'seed']) U[n] = gl.getUniformLocation(glProg, n);
     U.rip = gl.getUniformLocation(glProg, 'rip');
     glTex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, glTex);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
@@ -1311,6 +1315,64 @@ body{padding:0;display:flex;flex-direction:column;min-height:100vh;min-height:10
   KV.onload = () => { kvReady = true; initGL(); };
   if (KV.complete && KV.naturalWidth) { kvReady = true; initGL(); }
 
+  // ---- the reel behind the glass: short highlights of the works, one after another, cut like changing channels.
+  // REEL.first plays first every time (HOME, fixed); after it the clips come in a new random order on every visit,
+  // never the same work twice in a row, reshuffled when all have played. Two <video>s take turns so the next clip
+  // is already loaded when the current one ends. Until a clip has a frame the still (KV) stays.
+  const REEL = {
+    first: ['reel/home_1', 'reel/home_4', 'reel/home_6'],      // HOME, every time first, in this order (about 9 s)
+    clips: [                                                    // then these, in a new random order on every visit
+      ...['home_2', 'home_3', 'home_5'].map(f => ({ work: 'HOME', src: 'reel/' + f })),
+      ...['kill_1', 'kill_2', 'kill_3'].map(f => ({ work: 'KILLTHEPOU', src: 'reel/' + f })),
+      ...['motion3d_1', 'motion3d_2', 'motion3d_3'].map(f => ({ work: '3D모션', src: 'reel/' + f })),
+      ...['gori_1', 'gori_2'].map(f => ({ work: '고리쇼츠', src: 'reel/' + f })),
+      ...['bird_1', 'bird_2'].map(f => ({ work: 'ROBOTBIRD', src: 'reel/' + f })),
+      ...['dino_1', 'dino_2'].map(f => ({ work: '공룡', src: 'reel/' + f })),
+      { work: '별 로고', src: 'reel/star_1' },
+    ],
+  };
+  // each clip is there as H.264 .mp4 and VP9 .webm (no extension in REEL): browsers without H.264 take the webm
+  const REEL_EXT = document.createElement('video').canPlayType('video/mp4; codecs="avc1.4D401F"') ? '.mp4' : '.webm';
+  const reel = { fails: 0, v: [0, 1].map(() => { const v = document.createElement('video'); v.muted = true; v.defaultMuted = true; v.playsInline = true; v.setAttribute('playsinline', ''); v.preload = 'auto'; return v; }),
+    cur: 0, first: [...REEL.first], bag: [], last: null, cutT: -9, has: false, clip: [null, null], started: false };
+  function reelNext() {
+    if (reel.first.length) return { work: 'HOME', src: reel.first.shift() };
+    if (!REEL.clips.length) return null;
+    if (!reel.bag.length) {
+      const b = REEL.clips.slice(); for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; }
+      // spread the works: no work twice in a row when another can go between (also across the reshuffle)
+      for (let i = 0; i < b.length; i++) { const prev = i ? b[i - 1].work : reel.last; if (b[i].work !== prev) continue;
+        const k = b.findIndex((c, j) => j > i && c.work !== prev); if (k > 0) [b[i], b[k]] = [b[k], b[i]]; }
+      reel.bag = b;
+    }
+    const c = reel.bag.shift(); return c;
+  }
+  function reelLoad(i) { const c = reelNext(); reel.clip[i] = c; if (!c) return; const v = reel.v[i]; v.src = c.src + REEL_EXT; v.load(); }
+  function reelStart() {
+    if (reel.started || reduce || (!REEL.first.length && !REEL.clips.length)) return; reel.started = true;
+    reelLoad(0); reelLoad(1);
+    reel.v.forEach((v, i) => {
+      v.addEventListener('ended', () => { if (i !== reel.cur) return; reelSwap(); });
+      v.addEventListener('playing', () => { reel.fails = 0; });
+      v.addEventListener('error', () => { if (++reel.fails > 6) return;   // a clip that fails is skipped; if they all fail, the still stays
+        if (i === reel.cur) reelSwap(); else reelLoad(i); });
+    });
+    reel.v[0].play().catch(() => {});
+  }
+  function reelSwap() {
+    const old = reel.cur; reel.cur ^= 1; reel.last = reel.clip[reel.cur] ? reel.clip[reel.cur].work : reel.last;
+    reel.cutT = performance.now() / 1000; reel.v[reel.cur].currentTime = 0; reel.v[reel.cur].play().catch(() => {});
+    reelLoad(old);                                               // the one that just ended fetches the clip after next
+  }
+  document.addEventListener('visibilitychange', () => { const v = reel.v[reel.cur]; if (!reel.started) return; if (document.hidden) v.pause(); else v.play().catch(() => {}); });
+  // the frame of the playing clip, into the background texture (called each frame from drawBehind)
+  function reelFrame() {
+    const v = reel.v[reel.cur];
+    if (!reel.started || v.readyState < 2 || !gl || !glTex) return null;
+    gl.bindTexture(gl.TEXTURE_2D, glTex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, v); reel.has = true;
+    return v;
+  }
+
   function drawBehind(real) {
     const w = behind.width, h = behind.height, T = reduce ? 0 : real / 1000;
     const t = reduce ? 99 : now(), on = t >= TL.screen ? 1 : 0;
@@ -1318,12 +1380,16 @@ body{padding:0;display:flex;flex-direction:column;min-height:100vh;min-height:10
     // camera pulling back through the glass: starts zoomed in, eases to normal on the same curve as the frost
     const pull = reduce ? 1 : frostCurve(clamp01((t - TL.frostStart) / TL.frostDur));
     const z0 = +document.getElementById('zoomStart').value;
-    const z = (1.06 + 0.03 * Math.sin(T * 0.15)) * (1 + (z0 - 1) * (1 - pull)), ar = KV.width / KV.height || 16 / 9;
+    if (on && !reel.started) reelStart();
+    const vid = on ? reelFrame() : null;
+    const z = (1.06 + 0.03 * Math.sin(T * 0.15)) * (1 + (z0 - 1) * (1 - pull)), ar = vid ? vid.videoWidth / vid.videoHeight : KV.width / KV.height || 16 / 9;
     let dw = w * z, dh = dw / ar; if (dh < h * z) { dh = h * z; dw = dh * ar; }
     const dx = (w - dw) / 2 + Math.sin(T * 0.11) * w * 0.01, dy = (h - dh) / 2 + Math.cos(T * 0.09) * h * 0.008;
     if (gl && glProg && kvReady) {
       gl.viewport(0, 0, w, h);
       gl.uniform1f(U.dome, DOME); gl.uniform1f(U.on, on);
+      const cut = clamp01(1 - (performance.now() / 1000 - reel.cutT) / 0.16);   // static for a moment after each cut
+      gl.uniform1f(U.noise, cut * 0.85); gl.uniform1f(U.seed, Math.floor(performance.now() / 50) % 97);
       gl.uniform2f(U.res, w, h); gl.uniform2f(U.off, dx, dy); gl.uniform2f(U.size, dw, dh);
       // ripples, mapped from stage coordinates into this canvas's pixels
       const arr = new Float32Array(36), Tn = performance.now() / 1000;
@@ -1339,7 +1405,7 @@ body{padding:0;display:flex;flex-direction:column;min-height:100vh;min-height:10
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     } else if (x2d) {
       x2d.fillStyle = '#050608'; x2d.fillRect(0, 0, w, h);
-      if (kvReady && on) x2d.drawImage(KV, dx, dy, dw, dh);
+      if (on) { const v = reel.v[reel.cur]; if (reel.started && v.readyState >= 2) x2d.drawImage(v, dx, dy, dw, dh); else if (kvReady) x2d.drawImage(KV, dx, dy, dw, dh); }
     }
   }
 
