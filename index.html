@@ -1369,36 +1369,43 @@ body{padding:0;display:flex;flex-direction:column;min-height:100vh;min-height:10
 
   // ---- the reel behind the glass: short highlights of the works, one after another, cut like changing channels.
   // REEL.first plays first every time (HOME, fixed); after it the clips come in a new random order on every visit,
-  // never the same work twice in a row, reshuffled when all have played. Two <video>s take turns so the next clip
+  // never the same work twice in a row (3D render images excepted: one model's images come back to back as a set), reshuffled when all have played. Two <video>s take turns so the next clip
   // is already loaded when the current one ends. Until a clip has a frame the still (KV) stays.
   // Every clip file has 1.5 s of spare picture before and after the part that plays (tools/reel/build_all.py), so
   // the in/out points can move both ways in the clip editor (settings ⑥) without cutting new files.
   // [file, work, in (s), out (s), file length (s), on (1) or a spare (0), 1 = one of HOME's fixed first clips]
   const REEL_DEF = [
-    ["home_1", "HOME", 1.5, 4.5, 6.0, 1, 1], ["home_2", "HOME", 1.5, 4.5, 6.0, 1], ["home_3", "HOME", 1.5, 4.5, 6.0, 1], ["home_4", "HOME", 1.5, 4.5, 6.0, 1, 1], ["home_5", "HOME", 1.5, 4.5, 6.0, 1], ["home_6", "HOME", 1.5, 4.5, 6.0, 1, 1],
-    ["kill_1", "KILLTHEPOU", 1.5, 4.5, 6.0, 1], ["kill_2", "KILLTHEPOU", 1.5, 4.5, 6.0, 1], ["kill_3", "KILLTHEPOU", 1.5, 4.5, 6.0, 1],
-    ["motion3d_1", "3D모션", 1.5, 4.5, 6.0, 1], ["motion3d_2", "3D모션", 1.5, 4.5, 6.0, 1], ["motion3d_3", "3D모션", 1.5, 4.5, 6.0, 1],
-    ["gori_1", "고리쇼츠", 1.5, 4.5, 6.0, 1], ["gori_2", "고리쇼츠", 1.5, 4.5, 6.0, 1],
-    ["bird_1", "ROBOTBIRD", 1.5, 4.5, 6.0, 1], ["bird_2", "ROBOTBIRD", 1.5, 4.5, 6.0, 1],
-    ["dino_1", "공룡", 0.17, 3.17, 4.67, 1], ["dino_2", "공룡", 1.5, 4.5, 6.0, 1],
-    ["star_1", "별 로고", 1.5, 4.5, 6.0, 1],
-    ["soul_1", "SOULWANDER", 1.5, 4.5, 6.0, 1], ["soul_2", "SOULWANDER", 1.5, 4.5, 6.0, 1], ["soul_3", "SOULWANDER", 1.5, 4.5, 6.0, 1], ["soul_4", "SOULWANDER", 1.5, 4.5, 6.0, 0], ["soul_5", "SOULWANDER", 1.5, 4.5, 6.0, 0],
-    ["sci_1", "과학을 합니다", 1.5, 4.5, 6.0, 1], ["sci_2", "과학을 합니다", 1.5, 4.5, 6.0, 1], ["sci_3", "과학을 합니다", 1.5, 4.5, 6.0, 1], ["sci_4", "과학을 합니다", 1.5, 4.5, 6.0, 0],
-    ["vanish_1", "사라질 사람", 1.5, 4.5, 6.0, 1], ["vanish_2", "사라질 사람", 1.5, 4.5, 6.0, 1], ["vanish_3", "사라질 사람", 1.5, 4.5, 6.0, 0], ["vanish_4", "사라질 사람", 1.5, 4.5, 6.0, 0],
-    ["intro_1", "자기소개", 1.5, 4.5, 6.0, 1], ["intro_2", "자기소개", 1.5, 4.5, 6.0, 1], ["intro_3", "자기소개", 1.0, 4.0, 5.5, 0],
-    ["webtoon_1", "웹툰", 1.5, 5.5, 7.0, 1], ["webtoon_2", "웹툰", 1.5, 5.5, 7.0, 1], ["webtoon_3", "웹툰", 1.5, 5.5, 7.0, 1], ["webtoon_4", "웹툰", 1.5, 5.5, 7.0, 1], ["webtoon_5", "웹툰", 1.5, 5.5, 7.0, 0], ["webtoon_6", "웹툰", 1.5, 5.5, 7.0, 0],
-    ["hanok_1", "한옥·다보탑", 1.5, 5.5, 7.0, 1], ["hanok_2", "한옥·다보탑", 1.5, 5.5, 7.0, 1], ["hanok_3", "한옥·다보탑", 1.5, 5.5, 7.0, 1], ["hanok_4", "한옥·다보탑", 1.5, 5.5, 7.0, 0], ["hanok_5", "한옥·다보탑", 1.5, 5.5, 7.0, 0], ["hanok_6", "한옥·다보탑", 1.5, 5.5, 7.0, 0], ["hanok_7", "한옥·다보탑", 1.5, 5.5, 7.0, 0], ["hanok_8", "한옥·다보탑", 1.5, 5.5, 7.0, 0], ["hanok_9", "한옥·다보탑", 1.5, 5.5, 7.0, 0], ["hanok_10", "한옥·다보탑", 1.5, 5.5, 7.0, 0], ["hanok_11", "한옥·다보탑", 1.5, 5.5, 7.0, 0], ["hanok_12", "한옥·다보탑", 1.5, 5.5, 7.0, 0],
-    ["stick_1", "응원봉", 1.5, 5.5, 7.0, 1], ["stick_2", "응원봉", 1.5, 5.5, 7.0, 1], ["stick_3", "응원봉", 1.5, 5.5, 7.0, 0], ["stick_4", "응원봉", 1.5, 5.5, 7.0, 0], ["stick_5", "응원봉", 1.5, 5.5, 7.0, 0],
-    ["ship_1", "REDSHIP", 1.5, 5.5, 7.0, 1], ["ship_2", "REDSHIP", 1.5, 5.5, 7.0, 1], ["ship_3", "REDSHIP", 1.5, 5.5, 7.0, 0], ["ship_4", "REDSHIP", 1.5, 5.5, 7.0, 0],
-    ["hall_1", "홀", 1.5, 5.5, 7.0, 1], ["hall_2", "홀", 1.5, 5.5, 7.0, 1], ["hall_3", "홀", 1.5, 5.5, 7.0, 0], ["hall_4", "홀", 1.5, 5.5, 7.0, 0], ["hall_5", "홀", 1.5, 5.5, 7.0, 0], ["hall_6", "홀", 1.5, 5.5, 7.0, 0], ["hall_7", "홀", 1.5, 5.5, 7.0, 0], ["hall_8", "홀", 1.5, 5.5, 7.0, 0],
-    ["play_1", "playground", 1.5, 5.5, 7.0, 1], ["play_2", "playground", 1.5, 5.5, 7.0, 1], ["play_3", "playground", 1.5, 5.5, 7.0, 0],
-    ["medal_1", "훈장", 1.5, 5.5, 7.0, 1], ["medal_2", "훈장", 1.5, 5.5, 7.0, 1],
+    ["home_1", "HOME", 0.5, 3.8, 6.0, 1, 1], ["home_2", "HOME", 1.1, 5, 6.0, 1], ["home_3", "HOME", 2.1, 4.5, 6.0, 1], ["home_4", "HOME", 0, 5.7, 6.0, 1, 1], ["home_5", "HOME", 0, 6, 6.0, 1], ["home_6", "HOME", 1.3, 6, 6.0, 1, 1],
+    ["home_7", "HOME", 1.5, 4.5, 6.0, 1], ["home_8", "HOME", 1.5, 4.5, 6.0, 1], ["home_9", "HOME", 1.5, 4.5, 6.0, 1], ["home_10", "HOME", 1.5, 4.5, 6.0, 1], ["home_11", "HOME", 1.5, 4.5, 6.0, 1], ["home_12", "HOME", 1.5, 4.5, 6.0, 1], ["home_13", "HOME", 1.5, 4.5, 6.0, 1], ["home_14", "HOME", 1.5, 4.5, 6.0, 1], ["home_15", "HOME", 1.5, 4.5, 6.0, 1], ["home_16", "HOME", 1.5, 4.5, 6.0, 1],
+    ["kill_1", "KILLTHEPOU", 0.1, 3.8, 6.0, 1], ["kill_2", "KILLTHEPOU", 1.5, 6, 6.0, 1], ["kill_3", "KILLTHEPOU", 0.5, 4.2, 6.0, 1],
+    ["motion3d_1", "3D모션", 1.5, 6, 6.0, 1], ["motion3d_2", "3D모션", 1.9, 6, 6.0, 1], ["motion3d_3", "3D모션", 1.5, 6, 6.0, 1],
+    ["gori_1", "고리쇼츠", 1.5, 6, 6.0, 0], ["gori_2", "고리쇼츠", 1.7, 4.2, 6.0, 1],
+    ["bird_1", "ROBOTBIRD", 1.5, 6, 6.0, 1], ["bird_2", "ROBOTBIRD", 0, 3.5, 6.0, 1],
+    ["dino_1", "공룡", 0.17, 4.7, 4.67, 1], ["dino_2", "공룡", 0, 4.5, 6.0, 1],
+    ["star_1", "별 로고", 0, 4.5, 6.0, 1],
+    ["soul_1", "SOULWANDER", 0, 4.5, 6.0, 1], ["soul_2", "SOULWANDER", 3, 6, 6.0, 1], ["soul_3", "SOULWANDER", 1.7, 5.6, 6.0, 1], ["soul_4", "SOULWANDER", 1.5, 6, 6.0, 0], ["soul_5", "SOULWANDER", 0.1, 4.4, 6.0, 0],
+    ["sci_1", "과학을 합니다", 0.3, 6, 6.0, 1], ["sci_2", "과학을 합니다", 0.3, 4.8, 6.0, 0], ["sci_3", "과학을 합니다", 1.5, 4.5, 6.0, 0], ["sci_4", "과학을 합니다", 1.5, 6, 6.0, 0],
+    ["vanish_1", "사라질 사람", 1.5, 4.5, 6.0, 0], ["vanish_2", "사라질 사람", 0.7, 6, 6.0, 1], ["vanish_3", "사라질 사람", 1.5, 4.5, 6.0, 0], ["vanish_4", "사라질 사람", 1.5, 4.5, 6.0, 0],
+    ["intro_1", "자기소개", 0.2, 4.5, 6.0, 0], ["intro_2", "자기소개", 0, 6, 6.0, 1], ["intro_3", "자기소개", 0.5, 3.1, 5.5, 0],
+    ["intro_4", "자기소개", 1.5, 4.5, 6.0, 1], ["intro_5", "자기소개", 1.5, 4.5, 6.0, 1], ["intro_6", "자기소개", 1.5, 4.5, 6.0, 0], ["intro_7", "자기소개", 1.5, 4.5, 6.0, 1], ["intro_8", "자기소개", 1.5, 4.5, 6.0, 1], ["intro_9", "자기소개", 1.5, 4.5, 6.0, 0], ["intro_10", "자기소개", 1.5, 4.5, 6.0, 0], ["intro_11", "자기소개", 1.5, 4.5, 6.0, 0], ["intro_12", "자기소개", 1.5, 4.5, 6.0, 0],
+    ["webtoon_1", "웹툰", 0.7, 6.3, 7.0, 1], ["webtoon_2", "웹툰", 1.5, 6.7, 7.0, 1], ["webtoon_3", "웹툰", 1.5, 5.5, 7.0, 0], ["webtoon_4", "웹툰", 1.5, 7, 7.0, 1], ["webtoon_5", "웹툰", 1.5, 6.8, 7.0, 0], ["webtoon_6", "웹툰", 2.4, 7, 7.0, 0],
+    ["hanok_1", "한옥·다보탑", 2.6, 4, 7.0, 1], ["hanok_2", "한옥·다보탑", 3, 4.2, 7.0, 1], ["hanok_3", "한옥·다보탑", 3.6, 5, 7.0, 1], ["hanok_4", "한옥·다보탑", 0, 2, 7.0, 1], ["hanok_5", "한옥·다보탑", 1.1, 3.2, 7.0, 1], ["hanok_6", "한옥·다보탑", 2.6, 3.9, 7.0, 1], ["hanok_7", "한옥·다보탑", 2.5, 3.8, 7.0, 0], ["hanok_8", "한옥·다보탑", 1.5, 5.5, 7.0, 0], ["hanok_9", "한옥·다보탑", 1.5, 5.5, 7.0, 0], ["hanok_10", "한옥·다보탑", 1.5, 5.5, 7.0, 0], ["hanok_11", "한옥·다보탑", 1.5, 5.5, 7.0, 0], ["hanok_12", "한옥·다보탑", 1.5, 5.5, 7.0, 0],
+    ["stick_1", "응원봉", 1.5, 4.2, 7.0, 1], ["stick_2", "응원봉", 2.3, 3.8, 7.0, 1], ["stick_3", "응원봉", 1.5, 5.5, 7.0, 0], ["stick_4", "응원봉", 1.5, 5.5, 7.0, 0], ["stick_5", "응원봉", 1.5, 5.5, 7.0, 0],
+    ["ship_1", "REDSHIP", 2.4, 4.2, 7.0, 1], ["ship_2", "REDSHIP", 1.9, 4.2, 7.0, 1], ["ship_3", "REDSHIP", 1.5, 5.5, 7.0, 0], ["ship_4", "REDSHIP", 2.5, 3.7, 7.0, 0],
+    ["hall_1", "홀", 1.5, 5.5, 7.0, 0], ["hall_2", "홀", 3.5, 5.5, 7.0, 0], ["hall_3", "홀", 3.6, 5.5, 7.0, 0], ["hall_4", "홀", 1.5, 5.5, 7.0, 0], ["hall_5", "홀", 1.5, 5.5, 7.0, 0], ["hall_6", "홀", 1.5, 5.5, 7.0, 0], ["hall_7", "홀", 1.5, 5.5, 7.0, 0], ["hall_8", "홀", 1.5, 5.5, 7.0, 0],
+    ["play_1", "playground", 0.1, 2.5, 7.0, 1], ["play_2", "playground", 1.5, 4.7, 7.0, 1], ["play_3", "playground", 1.5, 5.5, 7.0, 0],
+    ["medal_1", "훈장", 1.5, 4, 7.0, 1], ["medal_2", "훈장", 2.7, 4.3, 7.0, 1],
   ];
   // what the editor changed, per clip: { id: [on, in, out] } (this browser only; "복사" hands it to Claude to make it the default)
   const REEL_KEY = 'ozhertz-reel';
   let reelEdits = {}; try { reelEdits = JSON.parse(localStorage.getItem(REEL_KEY) || '{}') || {}; } catch (e) {}
+  for (const d of REEL_DEF) { const e = reelEdits[d[0]];   // a change that has since become the default is no longer a change
+    if (e && !!e[0] === !!d[5] && Math.abs(e[1] - d[2]) < 0.01 && Math.abs(e[2] - d[3]) < 0.01) delete reelEdits[d[0]]; }
   function reelOf(d) { const e = reelEdits[d[0]]; return { id: d[0], work: d[1], src: 'reel/' + d[0], on: e ? !!e[0] : !!d[5], a: e ? e[1] : d[2], b: e ? e[2] : d[3], len: d[4], first: !!d[6] }; }
   const REEL = { first: [], clips: [] };
+  // 3D renders (still images): a model's images come as one set, back to back; the sets and the other clips keep the
+  // spacing rule between them
+  const REEL_SET = new Set(['한옥·다보탑', '응원봉', 'REDSHIP', '홀', 'playground', '훈장']);
   function reelBuild() {   // HOME's fixed opening clips first, in table order; then the rest, shuffled on every visit
     const all = REEL_DEF.map(reelOf).filter(c => c.on);
     REEL.first = all.filter(c => c.first); REEL.clips = all.filter(c => !c.first);
@@ -1407,7 +1414,7 @@ body{padding:0;display:flex;flex-direction:column;min-height:100vh;min-height:10
   // each clip is there as H.264 .mp4 and VP9 .webm (no extension in REEL): browsers without H.264 take the webm
   const REEL_EXT = document.createElement('video').canPlayType('video/mp4; codecs="avc1.4D401F"') ? '.mp4' : '.webm';
   const reel = { fails: 0, v: [0, 1].map(() => { const v = document.createElement('video'); v.muted = true; v.defaultMuted = true; v.playsInline = true; v.setAttribute('playsinline', ''); v.preload = 'auto'; return v; }),
-    cur: 0, first: [...REEL.first], pool: [], hist: [], last: null, cutT: -9, has: false, clip: [null, null], started: false };
+    cur: 0, first: [...REEL.first], pool: [], queue: [], hist: [], last: null, cutT: -9, has: false, clip: [null, null], started: false };
   // the next clip: HOME's fixed opening first; then, each pick avoids the works of the last two clips (so the same work
   // never comes right after itself, nor one later, whenever another work is left), and among what is allowed it leans
   // towards works with more clips still to play, so a round does not end with one work bunched together. A round is
@@ -1416,6 +1423,7 @@ body{padding:0;display:flex;flex-direction:column;min-height:100vh;min-height:10
   function reelNext() {
     let c;
     if (reel.first.length) c = reel.first.shift();
+    else if (reel.queue.length) c = reel.queue.shift();     // the rest of a 3D render set
     else {
       if (!REEL.clips.length) return null;
       if (!reel.pool.length) reel.pool = REEL.clips.slice();
@@ -1424,9 +1432,15 @@ body{padding:0;display:flex;flex-direction:column;min-height:100vh;min-height:10
       if (!ok.length) { reel.pool.push(...REEL.clips); ok = allowed(2); }   // only the works just shown are left: the next round joins in early (the rest still play later)
       if (!ok.length) ok = allowed(1); if (!ok.length) ok = reel.pool;
       const left = {}; for (const x of reel.pool) left[x.work] = (left[x.work] || 0) + 1;
-      const w = ok.map(x => left[x.work]); let r = Math.random() * w.reduce((p, q) => p + q, 0), i = 0;
+      const w = ok.map(x => REEL_SET.has(x.work) ? 1 : left[x.work]); let r = Math.random() * w.reduce((p, q) => p + q, 0), i = 0;
       while (i < w.length - 1 && r >= w[i]) r -= w[i++];
       c = ok[i]; reel.pool.splice(reel.pool.indexOf(c), 1);
+      if (REEL_SET.has(c.work)) {   // a 3D render: every image of that model this round plays back to back, in a random order
+        const set = [c, ...reel.pool.filter(x => x.work === c.work)];
+        reel.pool = reel.pool.filter(x => x.work !== c.work);
+        for (let k = set.length - 1; k > 0; k--) { const j = Math.floor(Math.random() * (k + 1)); [set[k], set[j]] = [set[j], set[k]]; }
+        c = set.shift(); reel.queue = set;
+      }
     }
     reel.hist.push(c.work); if (reel.hist.length > 4) reel.hist.shift();
     return c;
@@ -1483,7 +1497,7 @@ body{padding:0;display:flex;flex-direction:column;min-height:100vh;min-height:10
       if (isDefault(d, c)) delete reelEdits[d[0]]; else reelEdits[d[0]] = [c.on ? 1 : 0, c.a, c.b];
       try { localStorage.setItem(REEL_KEY, JSON.stringify(reelEdits)); } catch (e) {}
       reelBuild();
-      reel.pool = []; reel.first = reel.first.map(x => REEL.first.find(y => y.id === x.id)).filter(Boolean);   // a new round with the new list
+      reel.pool = []; reel.queue = []; reel.first = reel.first.map(x => REEL.first.find(y => y.id === x.id)).filter(Boolean);   // a new round with the new list
       for (const k of [0, 1]) { const x = reel.clip[k]; if (x) { const y = reelOf(REEL_DEF.find(q => q[0] === x.id)); x.a = y.a; x.b = y.b; } }
       counts();
     }
@@ -1567,7 +1581,7 @@ body{padding:0;display:flex;flex-direction:column;min-height:100vh;min-height:10
     ed.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
     document.getElementById('reelEdReset').addEventListener('click', () => {
       reelEdits = {}; try { localStorage.removeItem(REEL_KEY); } catch (e) {}
-      reelBuild(); reel.pool = []; cards.forEach(k => k.sync()); counts();
+      reelBuild(); reel.pool = []; reel.queue = []; cards.forEach(k => k.sync()); counts();
     });
     document.getElementById('reelEdCopy').addEventListener('click', () => {
       const text = 'OZHERTZ_REEL ' + JSON.stringify(reelEdits), box = document.getElementById('reelEdBox');
