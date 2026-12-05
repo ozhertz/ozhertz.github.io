@@ -255,6 +255,36 @@ button.ctl.primary { background: var(--ink); color: var(--room); border-color: v
 :focus-visible { outline: 2px solid #cfe0ff; outline-offset: 2px; }
 .controls .t { font-family: var(--font-mono); font-size: 12px; color: var(--ink-dim); font-variant-numeric: tabular-nums; }
 .note { font-size: 12.5px; line-height: 1.65; color: var(--ink-dim); max-width: 70ch; margin: 0; }
+/* ---------- the reel clip editor (preview only) ---------- */
+.reelEd { position: fixed; inset: 0; z-index: 80; overflow: auto; overscroll-behavior: contain; background: rgba(6,7,10,.97); padding: 0 16px 40px; }
+.reelEd[hidden] { display: none; }
+.reelEd-bar { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 12px 0; background: rgba(6,7,10,.97); border-bottom: 1px solid var(--line); }
+.reelEd-bar strong { font-size: 15px; font-weight: 600; }
+.reelEd-sum { font-family: var(--font-mono); font-size: 12px; color: var(--ink-dim); }
+.reelEd-gap { flex: 1; }
+#reelEdBox { width: 100%; min-height: 3.2em; margin-top: 8px; font-family: var(--font-mono); font-size: 11px; color: var(--ink); background: rgba(255,255,255,.04); border: 1px solid var(--line); border-radius: 4px; padding: 6px; }
+.reelEd-help { font-size: 12.5px; line-height: 1.6; color: var(--ink-dim); margin: 10px 0 4px; max-width: 90ch; }
+.reelEd-work { margin: 18px 0 8px; display: flex; align-items: baseline; gap: 10px; font-size: 14px; font-weight: 600; }
+.reelEd-work span { font-family: var(--font-mono); font-size: 12px; font-weight: 400; color: var(--ink-dim); }
+.reelEd-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(232px, 1fr)); gap: 12px; }
+.rc { border: 1px solid var(--line); border-radius: 6px; padding: 6px; background: rgba(255,255,255,.025); display: grid; gap: 6px; transition: opacity .15s; }
+.rc.off { opacity: .42; }
+.rc.off:hover, .rc.off:focus-within { opacity: .8; }
+.rc video { width: 100%; aspect-ratio: 16 / 9; display: block; background: #000; border-radius: 3px; cursor: pointer; }
+.rc-top { display: flex; align-items: center; gap: 8px; font-size: 12.5px; }
+.rc-top label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+.rc-top input { accent-color: #dfe7ff; width: 16px; height: 16px; }
+.rc-id { font-family: var(--font-mono); font-size: 11.5px; color: var(--ink-dim); }
+.rc-top .rc-reset { margin-left: auto; padding: 2px 8px; font-size: 12px; }
+/* the trim bar: the whole file; the bright part is what plays; two handles; a thin line for the playhead */
+.rc-bar { position: relative; height: 26px; border-radius: 3px; background: rgba(255,255,255,.06); touch-action: none; cursor: pointer; }
+.rc-sel { position: absolute; top: 0; bottom: 0; background: rgba(223,231,255,.22); border-top: 2px solid #dfe7ff; border-bottom: 2px solid #dfe7ff; }
+.rc-h { position: absolute; top: -3px; bottom: -3px; width: 12px; margin-left: -6px; background: #dfe7ff; border-radius: 3px; cursor: ew-resize; touch-action: none; }
+.rc-h::after { content: ""; position: absolute; left: 5px; top: 8px; bottom: 8px; width: 2px; background: rgba(6,7,10,.5); }
+.rc-h:focus-visible { outline-offset: 1px; }
+.rc-ph { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: #f2b36b; pointer-events: none; }
+.rc-t { display: flex; justify-content: space-between; font-family: var(--font-mono); font-size: 11.5px; color: var(--ink-dim); font-variant-numeric: tabular-nums; }
+.rc-t b { color: var(--ink); font-weight: 500; }
 </style>
 
 <style>/* public build */
@@ -577,6 +607,28 @@ body{padding:0;display:flex;flex-direction:column;min-height:100vh;min-height:10
     </div>
   </div>
   </details>
+  <details class="panel" id="pnlReel">
+  <summary>⑥ 배경 영상 클립 <span id="reelCount" style="font-family: var(--font-mono); font-size: 12px; color: var(--ink-dim);"></span></summary>
+  <div class="timing" style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center;">
+    <button class="ctl primary" id="reelEdOpen" type="button">클립 목록 열기</button>
+    <span style="font-size: 12px; color: var(--ink-dim);">클립마다 보기 · 앞뒤 길이 · 넣기/빼기. 바꾸면 바로 배경에 적용돼요(이 브라우저에만 저장).</span>
+  </div>
+  </details>
+  <!-- the clip editor: every clip of the reel (and spare ones, off), to watch, trim and switch on/off -->
+  <div class="reelEd" id="reelEd" hidden role="dialog" aria-modal="true" aria-labelledby="reelEdTitle">
+    <div class="reelEd-bar">
+      <strong id="reelEdTitle">배경 영상 클립</strong>
+      <span class="reelEd-sum" id="reelEdSum"></span>
+      <span class="reelEd-gap"></span>
+      <button class="ctl" id="reelEdPlayAll" type="button" aria-pressed="false">전부 재생</button>
+      <button class="ctl" id="reelEdReset" type="button">모두 기본값</button>
+      <button class="ctl" id="reelEdCopy" type="button">복사 (Claude에게)</button>
+      <button class="ctl primary" id="reelEdClose" type="button">닫기</button>
+    </div>
+    <textarea id="reelEdBox" readonly hidden aria-label="복사할 클립 설정"></textarea>
+    <p class="reelEd-help">영상을 누르면 고른 구간만 반복 재생돼요. 막대의 두 손잡이를 끌어서 시작·끝을 정해요(끄는 동안 그 장면이 보여요). 어두운 부분은 안 쓰는 여유분이에요. 체크를 끄면 배경에서 빠져요. 처음 3개(📌)는 매번 맨 먼저 나오는 HOME이에요.</p>
+    <div id="reelEdList"></div>
+  </div>
   </div>
 
   <p class="note">검은 화면 → 볼록한 TV 유리 위로 세로로 쌓인 로고가 크게 주사선처럼 켜짐 → 잠시 머묾 → 세 도형이 디지털 신호처럼 가로 줄로 찢어져 줄마다 다른 속도로 도트 격자를 따라 칸 단위로 이동했다가 다시 형태를 갖춰 ○는 왼쪽 위(PROFILE), 가운데 도형은 오른쪽(HOME), X는 왼쪽 아래(CONTACT)에 자리 잡고, 각 도형에서 화면 중심 쪽으로 영문 이름이 크게 나타남. 글자는 전광판식 5×7 도트 글자로, 로고와 같은 격자 위에 찍힙니다. 도트는 간격 5·크기 60%, 완성 후 네온관 깜빡임입니다. 배경은 HOME 키 비주얼 정지 화면(영상 대신 임시)입니다. 유리는 옛날 브라운관처럼 가운데가 둥글게 튀어나와 도트와 주사선이 가장자리에서 휘어 보이고, 표면에 방 안 빛이 은은하게 비치며, 도트 빛은 유리 안에서 아주 살짝만 번집니다. 뒤 화면은 색과 빛 조각이 흐르는 임시 배경으로, 실제 완성 작품 영상이 이 자리에 들어갑니다. 목차 이름도 같은 빛 도트입니다. 목차 이름에 마우스를 올리면 해당 도형과 이름이 밝아지고, 아래 "마우스 반응"에서 목차 완성 후 커서에 반응하는 방식을 고를 수 있습니다.</p>
@@ -1319,25 +1371,39 @@ body{padding:0;display:flex;flex-direction:column;min-height:100vh;min-height:10
   // REEL.first plays first every time (HOME, fixed); after it the clips come in a new random order on every visit,
   // never the same work twice in a row, reshuffled when all have played. Two <video>s take turns so the next clip
   // is already loaded when the current one ends. Until a clip has a frame the still (KV) stays.
-  const REEL = {
-    first: ['reel/home_1', 'reel/home_4', 'reel/home_6'],      // HOME, every time first, in this order (about 9 s)
-    clips: [                                                    // then these, in a new random order on every visit
-      ...['home_2', 'home_3', 'home_5'].map(f => ({ work: 'HOME', src: 'reel/' + f })),
-      ...['kill_1', 'kill_2', 'kill_3'].map(f => ({ work: 'KILLTHEPOU', src: 'reel/' + f })),
-      ...['motion3d_1', 'motion3d_2', 'motion3d_3'].map(f => ({ work: '3D모션', src: 'reel/' + f })),
-      ...['gori_1', 'gori_2'].map(f => ({ work: '고리쇼츠', src: 'reel/' + f })),
-      ...['bird_1', 'bird_2'].map(f => ({ work: 'ROBOTBIRD', src: 'reel/' + f })),
-      ...['dino_1', 'dino_2'].map(f => ({ work: '공룡', src: 'reel/' + f })),
-      { work: '별 로고', src: 'reel/star_1' },
-      ...[['SOULWANDER', 'soul', 3], ['과학을 합니다', 'sci', 3], ['사라질 사람', 'vanish', 2], ['자기소개', 'intro', 2],
-          // webtoon: the strip scrolls down (tools/reel/scroll.py)
-          ['웹툰', 'webtoon', 4],
-          // renders (stills): slow camera moves that never show an edge (tools/reel/kb.py)
-          ['한옥·다보탑', 'hanok', 3], ['응원봉', 'stick', 2], ['REDSHIP', 'ship', 2],
-          ['홀', 'hall', 2], ['playground', 'play', 2], ['훈장', 'medal', 2]]
-        .flatMap(([work, k, n]) => Array.from({ length: n }, (_, i) => ({ work, src: `reel/${k}_${i + 1}` }))),
-    ],
-  };
+  // Every clip file has 1.5 s of spare picture before and after the part that plays (tools/reel/build_all.py), so
+  // the in/out points can move both ways in the clip editor (settings ⑥) without cutting new files.
+  // [file, work, in (s), out (s), file length (s), on (1) or a spare (0), 1 = one of HOME's fixed first clips]
+  const REEL_DEF = [
+    ["home_1", "HOME", 1.5, 4.5, 6.0, 1, 1], ["home_2", "HOME", 1.5, 4.5, 6.0, 1], ["home_3", "HOME", 1.5, 4.5, 6.0, 1], ["home_4", "HOME", 1.5, 4.5, 6.0, 1, 1], ["home_5", "HOME", 1.5, 4.5, 6.0, 1], ["home_6", "HOME", 1.5, 4.5, 6.0, 1, 1],
+    ["kill_1", "KILLTHEPOU", 1.5, 4.5, 6.0, 1], ["kill_2", "KILLTHEPOU", 1.5, 4.5, 6.0, 1], ["kill_3", "KILLTHEPOU", 1.5, 4.5, 6.0, 1],
+    ["motion3d_1", "3D모션", 1.5, 4.5, 6.0, 1], ["motion3d_2", "3D모션", 1.5, 4.5, 6.0, 1], ["motion3d_3", "3D모션", 1.5, 4.5, 6.0, 1],
+    ["gori_1", "고리쇼츠", 1.5, 4.5, 6.0, 1], ["gori_2", "고리쇼츠", 1.5, 4.5, 6.0, 1],
+    ["bird_1", "ROBOTBIRD", 1.5, 4.5, 6.0, 1], ["bird_2", "ROBOTBIRD", 1.5, 4.5, 6.0, 1],
+    ["dino_1", "공룡", 0.17, 3.17, 4.67, 1], ["dino_2", "공룡", 1.5, 4.5, 6.0, 1],
+    ["star_1", "별 로고", 1.5, 4.5, 6.0, 1],
+    ["soul_1", "SOULWANDER", 1.5, 4.5, 6.0, 1], ["soul_2", "SOULWANDER", 1.5, 4.5, 6.0, 1], ["soul_3", "SOULWANDER", 1.5, 4.5, 6.0, 1], ["soul_4", "SOULWANDER", 1.5, 4.5, 6.0, 0], ["soul_5", "SOULWANDER", 1.5, 4.5, 6.0, 0],
+    ["sci_1", "과학을 합니다", 1.5, 4.5, 6.0, 1], ["sci_2", "과학을 합니다", 1.5, 4.5, 6.0, 1], ["sci_3", "과학을 합니다", 1.5, 4.5, 6.0, 1], ["sci_4", "과학을 합니다", 1.5, 4.5, 6.0, 0],
+    ["vanish_1", "사라질 사람", 1.5, 4.5, 6.0, 1], ["vanish_2", "사라질 사람", 1.5, 4.5, 6.0, 1], ["vanish_3", "사라질 사람", 1.5, 4.5, 6.0, 0], ["vanish_4", "사라질 사람", 1.5, 4.5, 6.0, 0],
+    ["intro_1", "자기소개", 1.5, 4.5, 6.0, 1], ["intro_2", "자기소개", 1.5, 4.5, 6.0, 1], ["intro_3", "자기소개", 1.0, 4.0, 5.5, 0],
+    ["webtoon_1", "웹툰", 1.5, 5.5, 7.0, 1], ["webtoon_2", "웹툰", 1.5, 5.5, 7.0, 1], ["webtoon_3", "웹툰", 1.5, 5.5, 7.0, 1], ["webtoon_4", "웹툰", 1.5, 5.5, 7.0, 1], ["webtoon_5", "웹툰", 1.5, 5.5, 7.0, 0], ["webtoon_6", "웹툰", 1.5, 5.5, 7.0, 0],
+    ["hanok_1", "한옥·다보탑", 1.5, 5.5, 7.0, 1], ["hanok_2", "한옥·다보탑", 1.5, 5.5, 7.0, 1], ["hanok_3", "한옥·다보탑", 1.5, 5.5, 7.0, 1], ["hanok_4", "한옥·다보탑", 1.5, 5.5, 7.0, 0], ["hanok_5", "한옥·다보탑", 1.5, 5.5, 7.0, 0], ["hanok_6", "한옥·다보탑", 1.5, 5.5, 7.0, 0], ["hanok_7", "한옥·다보탑", 1.5, 5.5, 7.0, 0], ["hanok_8", "한옥·다보탑", 1.5, 5.5, 7.0, 0], ["hanok_9", "한옥·다보탑", 1.5, 5.5, 7.0, 0], ["hanok_10", "한옥·다보탑", 1.5, 5.5, 7.0, 0], ["hanok_11", "한옥·다보탑", 1.5, 5.5, 7.0, 0], ["hanok_12", "한옥·다보탑", 1.5, 5.5, 7.0, 0],
+    ["stick_1", "응원봉", 1.5, 5.5, 7.0, 1], ["stick_2", "응원봉", 1.5, 5.5, 7.0, 1], ["stick_3", "응원봉", 1.5, 5.5, 7.0, 0], ["stick_4", "응원봉", 1.5, 5.5, 7.0, 0], ["stick_5", "응원봉", 1.5, 5.5, 7.0, 0],
+    ["ship_1", "REDSHIP", 1.5, 5.5, 7.0, 1], ["ship_2", "REDSHIP", 1.5, 5.5, 7.0, 1], ["ship_3", "REDSHIP", 1.5, 5.5, 7.0, 0], ["ship_4", "REDSHIP", 1.5, 5.5, 7.0, 0],
+    ["hall_1", "홀", 1.5, 5.5, 7.0, 1], ["hall_2", "홀", 1.5, 5.5, 7.0, 1], ["hall_3", "홀", 1.5, 5.5, 7.0, 0], ["hall_4", "홀", 1.5, 5.5, 7.0, 0], ["hall_5", "홀", 1.5, 5.5, 7.0, 0], ["hall_6", "홀", 1.5, 5.5, 7.0, 0], ["hall_7", "홀", 1.5, 5.5, 7.0, 0], ["hall_8", "홀", 1.5, 5.5, 7.0, 0],
+    ["play_1", "playground", 1.5, 5.5, 7.0, 1], ["play_2", "playground", 1.5, 5.5, 7.0, 1], ["play_3", "playground", 1.5, 5.5, 7.0, 0],
+    ["medal_1", "훈장", 1.5, 5.5, 7.0, 1], ["medal_2", "훈장", 1.5, 5.5, 7.0, 1],
+  ];
+  // what the editor changed, per clip: { id: [on, in, out] } (this browser only; "복사" hands it to Claude to make it the default)
+  const REEL_KEY = 'ozhertz-reel';
+  let reelEdits = {}; try { reelEdits = JSON.parse(localStorage.getItem(REEL_KEY) || '{}') || {}; } catch (e) {}
+  function reelOf(d) { const e = reelEdits[d[0]]; return { id: d[0], work: d[1], src: 'reel/' + d[0], on: e ? !!e[0] : !!d[5], a: e ? e[1] : d[2], b: e ? e[2] : d[3], len: d[4], first: !!d[6] }; }
+  const REEL = { first: [], clips: [] };
+  function reelBuild() {   // HOME's fixed opening clips first, in table order; then the rest, shuffled on every visit
+    const all = REEL_DEF.map(reelOf).filter(c => c.on);
+    REEL.first = all.filter(c => c.first); REEL.clips = all.filter(c => !c.first);
+  }
+  reelBuild();
   // each clip is there as H.264 .mp4 and VP9 .webm (no extension in REEL): browsers without H.264 take the webm
   const REEL_EXT = document.createElement('video').canPlayType('video/mp4; codecs="avc1.4D401F"') ? '.mp4' : '.webm';
   const reel = { fails: 0, v: [0, 1].map(() => { const v = document.createElement('video'); v.muted = true; v.defaultMuted = true; v.playsInline = true; v.setAttribute('playsinline', ''); v.preload = 'auto'; return v; }),
@@ -1349,7 +1415,7 @@ body{padding:0;display:flex;flex-direction:column;min-height:100vh;min-height:10
   // (Checked over 2,000 simulated visits × 51 clips: the same work never twice in a row nor one apart.)
   function reelNext() {
     let c;
-    if (reel.first.length) c = { work: 'HOME', src: reel.first.shift() };
+    if (reel.first.length) c = reel.first.shift();
     else {
       if (!REEL.clips.length) return null;
       if (!reel.pool.length) reel.pool = REEL.clips.slice();
@@ -1366,29 +1432,148 @@ body{padding:0;display:flex;flex-direction:column;min-height:100vh;min-height:10
     return c;
   }
   function reelLoad(i) { const c = reelNext(); reel.clip[i] = c; if (!c) return; const v = reel.v[i]; v.src = c.src + REEL_EXT; v.load(); }
+  // a clip starts at its in point (set as soon as the file's length is known) and is cut at its out point
   function reelStart() {
     if (reel.started || reduce || (!REEL.first.length && !REEL.clips.length)) return; reel.started = true;
-    reelLoad(0); reelLoad(1);
+    reelLoad(0); reelLoad(1); reel.since = performance.now() / 1000;
     reel.v.forEach((v, i) => {
       v.addEventListener('ended', () => { if (i !== reel.cur) return; reelSwap(); });
       v.addEventListener('playing', () => { reel.fails = 0; });
+      v.addEventListener('loadedmetadata', () => { const c = reel.clip[i]; if (c) v.currentTime = c.a; });
       v.addEventListener('error', () => { if (++reel.fails > 6) return;   // a clip that fails is skipped; if they all fail, the still stays
         if (i === reel.cur) reelSwap(); else reelLoad(i); });
     });
-    reel.v[0].play().catch(() => {});
+    reelPlay(reel.v[0]);
+  }
+  // phones in power saving / data saver mode can refuse to start a video by itself: then the first touch, click or key
+  // starts it (until then the still stays)
+  function reelPlay(v) { const p = v.play(); if (p) p.catch(e => { if (e && e.name === 'NotAllowedError') reelArm(); }); }
+  function reelArm() {
+    if (reel.armed) return; reel.armed = true;
+    const ev = ['pointerdown', 'touchstart', 'keydown'], go = () => { reel.armed = false; ev.forEach(t => removeEventListener(t, go, true)); reel.since = performance.now() / 1000; reelPlay(reel.v[reel.cur]); };
+    ev.forEach(t => addEventListener(t, go, { capture: true, passive: true }));
   }
   function reelSwap() {
     const old = reel.cur; reel.cur ^= 1; reel.last = reel.clip[reel.cur] ? reel.clip[reel.cur].work : reel.last;
-    reel.cutT = performance.now() / 1000; reel.v[reel.cur].currentTime = 0; reel.v[reel.cur].play().catch(() => {});
+    reel.cutT = reel.since = performance.now() / 1000; const c = reel.clip[reel.cur]; reel.v[reel.cur].currentTime = c ? c.a : 0; reelPlay(reel.v[reel.cur]);
     reelLoad(old);                                               // the one that just ended fetches the clip after next
   }
-  document.addEventListener('visibilitychange', () => { const v = reel.v[reel.cur]; if (!reel.started) return; if (document.hidden) v.pause(); else v.play().catch(() => {}); });
+  document.addEventListener('visibilitychange', () => { const v = reel.v[reel.cur]; if (!reel.started) return; if (document.hidden) v.pause(); else { reel.since = performance.now() / 1000; reelPlay(v); } });
   // the frame of the playing clip, into the background texture (called each frame from drawBehind)
+  function reelTick() {   // past the out point: cut to the next one
+    const v = reel.v[reel.cur], c = reel.clip[reel.cur];
+    if (!reel.started || !c || document.hidden || reel.armed) return;
+    if (!v.paused && v.readyState >= 2 && v.currentTime >= c.b) reelSwap();
+    else if (performance.now() / 1000 - reel.since > c.b - c.a + 5) reelSwap();   // stuck (slow network, a bad file): move on to the next
+  }
   function reelFrame() {
     const v = reel.v[reel.cur];
     if (!reel.started || v.readyState < 2 || !gl || !glTex) return null;
     gl.bindTexture(gl.TEXTURE_2D, glTex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, v); reel.has = true;
     return v;
+  }
+
+  // ---- clip editor (settings ⑥; the public site hides the settings, so only the preview has it) ----
+  {
+    const ed = document.getElementById('reelEd'), list = document.getElementById('reelEdList');
+    const sumEl = document.getElementById('reelEdSum'), countEl = document.getElementById('reelCount');
+    const r1 = x => Math.round(x * 10) / 10, MIN = 0.5;   // tenths of a second; a clip is at least half a second
+    const isDefault = (d, c) => c.on === !!d[5] && Math.abs(c.a - d[2]) < 0.01 && Math.abs(c.b - d[3]) < 0.01;
+    function save(d, c) {
+      if (isDefault(d, c)) delete reelEdits[d[0]]; else reelEdits[d[0]] = [c.on ? 1 : 0, c.a, c.b];
+      try { localStorage.setItem(REEL_KEY, JSON.stringify(reelEdits)); } catch (e) {}
+      reelBuild();
+      reel.pool = []; reel.first = reel.first.map(x => REEL.first.find(y => y.id === x.id)).filter(Boolean);   // a new round with the new list
+      for (const k of [0, 1]) { const x = reel.clip[k]; if (x) { const y = reelOf(REEL_DEF.find(q => q[0] === x.id)); x.a = y.a; x.b = y.b; } }
+      counts();
+    }
+    function counts() {
+      const all = REEL_DEF.map(reelOf), on = all.filter(c => c.on), sec = on.reduce((p, c) => p + c.b - c.a, 0);
+      const t = `켜짐 ${on.length} / ${all.length}개 · 한 바퀴 약 ${Math.round(sec)}초 · 바꾼 클립 ${Object.keys(reelEdits).length}개`;
+      sumEl.textContent = t; countEl.textContent = `${on.length}/${all.length}`;
+    }
+    counts();
+    const cards = [];
+    function card(d) {
+      const c = reelOf(d), el = document.createElement('div'); el.className = 'rc' + (c.on ? '' : ' off');
+      el.innerHTML = `<div class="rc-top"><label><input type="checkbox"${c.on ? ' checked' : ''}> 넣기</label><span class="rc-id">${c.first ? '📌 ' : ''}${d[0]}</span><button class="ctl rc-reset" type="button" title="이 클립 기본값으로">↺</button></div>
+        <video muted playsinline preload="none"></video>
+        <div class="rc-bar"><div class="rc-sel"></div><div class="rc-ph"></div><div class="rc-h" tabindex="0" role="slider" aria-label="시작"></div><div class="rc-h" tabindex="0" role="slider" aria-label="끝"></div></div>
+        <div class="rc-t"><span>시작 <b class="ta"></b></span><span>길이 <b class="tl"></b></span><span>끝 <b class="tb"></b></span></div>`;
+      const v = el.querySelector('video'), bar = el.querySelector('.rc-bar'), sel = el.querySelector('.rc-sel'), ph = el.querySelector('.rc-ph');
+      const [ha, hb] = el.querySelectorAll('.rc-h'), chk = el.querySelector('input'), ta = el.querySelector('.ta'), tb = el.querySelector('.tb'), tl = el.querySelector('.tl');
+      let len = d[4], loop = false;
+      const pct = x => (x / len * 100) + '%';
+      function draw() {
+        sel.style.left = pct(c.a); sel.style.width = pct(c.b - c.a); ha.style.left = pct(c.a); hb.style.left = pct(c.b);
+        ta.textContent = c.a.toFixed(1) + 's'; tb.textContent = c.b.toFixed(1) + 's'; tl.textContent = (c.b - c.a).toFixed(1) + '초';
+        ha.setAttribute('aria-valuenow', c.a); hb.setAttribute('aria-valuenow', c.b);
+      }
+      draw();
+      v.addEventListener('loadedmetadata', () => { if (isFinite(v.duration) && v.duration > 0) { len = v.duration; c.b = Math.min(c.b, len); draw(); } v.currentTime = c.a; });
+      v.addEventListener('timeupdate', () => { ph.style.left = pct(v.currentTime); });
+      // play the chosen part over and over; click again to stop
+      function tick() { if (!loop) return; if (v.currentTime >= c.b - 0.02 || v.currentTime < c.a - 0.2) v.currentTime = c.a; ph.style.left = pct(v.currentTime); requestAnimationFrame(tick); }
+      function play(onOff) { loop = onOff; if (loop) { if (v.currentTime < c.a || v.currentTime >= c.b) v.currentTime = c.a; v.play().catch(() => {}); tick(); } else v.pause(); }
+      v.addEventListener('ended', () => { if (loop) { v.currentTime = c.a; v.play().catch(() => {}); } });
+      v.addEventListener('click', () => play(!loop));
+      // dragging a handle moves that end and shows the frame there; clicking the bar elsewhere jumps the nearer end
+      const timeAt = e => { const r = bar.getBoundingClientRect(); return Math.max(0, Math.min(len, (e.clientX - r.left) / r.width * len)); };
+      function setEnd(which, t) {
+        if (which === 'a') c.a = r1(Math.max(0, Math.min(t, c.b - MIN))); else c.b = r1(Math.min(len, Math.max(t, c.a + MIN)));
+        draw(); v.currentTime = which === 'a' ? c.a : Math.max(0, c.b - 0.04); ph.style.left = pct(v.currentTime);
+      }
+      function drag(e, which) {
+        e.preventDefault(); e.stopPropagation(); const was = loop; if (loop) play(false);
+        const mv = ev => setEnd(which, timeAt(ev));
+        const up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); save(d, c); if (was) play(true); };
+        addEventListener('pointermove', mv); addEventListener('pointerup', up); mv(e);
+      }
+      ha.addEventListener('pointerdown', e => drag(e, 'a')); hb.addEventListener('pointerdown', e => drag(e, 'b'));
+      bar.addEventListener('pointerdown', e => { const t = timeAt(e); drag(e, Math.abs(t - c.a) < Math.abs(t - c.b) ? 'a' : 'b'); });
+      for (const [h, which] of [[ha, 'a'], [hb, 'b']]) h.addEventListener('keydown', e => {   // ← → by 0.1 s (with Shift: 0.5 s)
+        const k = { ArrowLeft: -1, ArrowRight: 1, ArrowDown: -1, ArrowUp: 1 }[e.key]; if (!k) return; e.preventDefault();
+        setEnd(which, c[which] + k * (e.shiftKey ? 0.5 : 0.1)); save(d, c); });
+      chk.addEventListener('change', () => { c.on = chk.checked; el.classList.toggle('off', !c.on); save(d, c); });
+      el.querySelector('.rc-reset').addEventListener('click', () => {
+        c.on = !!d[5]; c.a = d[2]; c.b = Math.min(d[3], len); chk.checked = c.on; el.classList.toggle('off', !c.on); draw(); v.currentTime = c.a; save(d, c); });
+      cards.push({ el, v, d, c, play, load() { if (!v.src) { v.preload = 'metadata'; v.src = c.src + REEL_EXT; } }, sync() { const y = reelOf(d); c.on = y.on; c.a = y.a; c.b = Math.min(y.b, len); chk.checked = c.on; el.classList.toggle('off', !c.on); draw(); if (v.src) v.currentTime = c.a; } });
+      return el;
+    }
+    let built = false, io = null;
+    function build() {
+      built = true; let work = null, grid = null;
+      for (const d of REEL_DEF) {
+        if (d[1] !== work) {
+          work = d[1]; const h = document.createElement('div'); h.className = 'reelEd-work';
+          const n = REEL_DEF.filter(x => x[1] === work).length; h.innerHTML = `${work} <span>${n}개</span>`;
+          grid = document.createElement('div'); grid.className = 'reelEd-grid'; list.append(h, grid);
+        }
+        grid.append(card(d));
+      }
+      // a clip's file loads only when its card scrolls into view
+      io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { cards.find(k => k.el === e.target)?.load(); io.unobserve(e.target); } }), { root: ed, rootMargin: '300px' });
+      cards.forEach(k => io.observe(k.el));
+    }
+    const playAll = document.getElementById('reelEdPlayAll');
+    playAll.addEventListener('click', () => {   // every loaded card on screen loops its part at once (for a quick look over a whole work)
+      const on = playAll.getAttribute('aria-pressed') !== 'true'; playAll.setAttribute('aria-pressed', on); playAll.textContent = on ? '전부 멈춤' : '전부 재생';
+      const r = ed.getBoundingClientRect();
+      cards.forEach(k => { const b = k.el.getBoundingClientRect(); if (!on) k.play(false); else if (b.bottom > r.top && b.top < r.bottom) { k.load(); k.play(true); } });
+    });
+    document.getElementById('reelEdOpen').addEventListener('click', () => { if (!built) build(); ed.hidden = false; document.body.style.overflow = 'hidden'; document.getElementById('reelEdClose').focus(); });
+    const close = () => { ed.hidden = true; document.body.style.overflow = ''; cards.forEach(k => k.play(false)); playAll.setAttribute('aria-pressed', 'false'); playAll.textContent = '전부 재생'; };
+    document.getElementById('reelEdClose').addEventListener('click', close);
+    ed.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+    document.getElementById('reelEdReset').addEventListener('click', () => {
+      reelEdits = {}; try { localStorage.removeItem(REEL_KEY); } catch (e) {}
+      reelBuild(); reel.pool = []; cards.forEach(k => k.sync()); counts();
+    });
+    document.getElementById('reelEdCopy').addEventListener('click', () => {
+      const text = 'OZHERTZ_REEL ' + JSON.stringify(reelEdits), box = document.getElementById('reelEdBox');
+      box.value = text; box.hidden = false;
+      try { navigator.clipboard.writeText(text).then(() => { sumEl.textContent = '복사했어요. 대화창에 붙여넣어 주세요'; setTimeout(counts, 2500); }, () => box.select()); } catch (e) { box.select(); }
+    });
   }
 
   function drawBehind(real) {
@@ -1399,6 +1584,7 @@ body{padding:0;display:flex;flex-direction:column;min-height:100vh;min-height:10
     const pull = reduce ? 1 : frostCurve(clamp01((t - TL.frostStart) / TL.frostDur));
     const z0 = +document.getElementById('zoomStart').value;
     if (on && !reel.started) reelStart();
+    if (on) reelTick();
     const vid = on ? reelFrame() : null;
     const z = (1.06 + 0.03 * Math.sin(T * 0.15)) * (1 + (z0 - 1) * (1 - pull)), ar = vid ? vid.videoWidth / vid.videoHeight : KV.width / KV.height || 16 / 9;
     let dw = w * z, dh = dw / ar; if (dh < h * z) { dh = h * z; dw = dh * ar; }
