@@ -429,7 +429,8 @@ body{padding:0;display:flex;flex-direction:column;min-height:100vh;min-height:10
   <!-- settings, in the order things happen on screen: playback + presets on top, then one folded group per stage -->
   <div class="settings" id="settings">
   <div class="setbar controls">
-    <button class="ctl primary" id="replay" type="button">다시 재생</button>
+    <button class="ctl primary" id="restartAll" type="button" title="페이지를 새로 연 것처럼: HOME 타이틀 장면부터">처음부터</button>
+    <button class="ctl" id="replay" type="button">다시 재생</button>
     <button class="ctl" id="slow" type="button" aria-pressed="false">느리게 보기</button>
     <button class="ctl" id="setFloat" type="button" aria-pressed="false">조절창 화면 옆에 띄우기</button>
     <button class="ctl" id="setSide" type="button" hidden>왼쪽으로</button>
@@ -1122,7 +1123,7 @@ body{padding:0;display:flex;flex-direction:column;min-height:100vh;min-height:10
     requestAnimationFrame(frame);
     watchPerf(real);
     if (POWER !== 'on') { stepPower(); return; }     // switching off / off: nothing else runs
-    if (HOME.active) stepHome(performance.now() / 1000);
+    if (HOME.active) { stepHome(performance.now() / 1000); if (HOME.active) catTick(); else catStop(); }
     if (MODE !== 'profile' || performance.now() / 1000 - profT0 < 0.6) drawBehind(real);   // the picture is off once the profile is up
     if (!dots.length) return;
     const t = reduce ? 99 : now(), T = real / 1000;
@@ -1399,7 +1400,7 @@ body{padding:0;display:flex;flex-direction:column;min-height:100vh;min-height:10
   // the in/out points can move both ways in the clip editor (settings ⑥) without cutting new files.
   // [file, work, in (s), out (s), file length (s), on (1) or a spare (0), 1 = one of HOME's fixed first clips, 2 = the intro]
   const REEL_DEF = [
-    ["home_logo", "HOME", 0.6, 6.6, 7.53, 1, 2],   // 2: the intro — always first, the opening logo waits for it
+    ["home_logo", "HOME", 1.75, 7.0, 8.43, 1, 2],   // 2: the intro — always first, the opening logo waits for it
     ["home_1", "HOME", 0.5, 3.8, 6.0, 1, 1], ["home_2", "HOME", 1.1, 5, 6.0, 1], ["home_3", "HOME", 2.1, 4.5, 6.0, 1], ["home_4", "HOME", 0, 5.7, 6.0, 1, 1], ["home_5", "HOME", 0, 6, 6.0, 1], ["home_6", "HOME", 1.3, 6, 6.0, 1, 1],
     ["home_7", "HOME", 0, 6, 6.0, 1], ["home_8", "HOME", 1.2, 6, 6.0, 1], ["home_9", "HOME", 0, 5.5, 6.0, 1], ["home_10", "HOME", 0, 4.6, 6.0, 1], ["home_11", "HOME", 1.5, 4.5, 6.0, 0], ["home_12", "HOME", 0.1, 5.5, 6.0, 1], ["home_13", "HOME", 0.1, 4.5, 6.0, 1], ["home_14", "HOME", 0.8, 3.8, 6.0, 1], ["home_15", "HOME", 1.5, 6, 6.0, 0], ["home_16", "HOME", 3.9, 6, 6.0, 0],
     ["kill_1", "KILLTHEPOU", 0.1, 5, 6.0, 1], ["kill_2", "KILLTHEPOU", 1.5, 6, 6.0, 1], ["kill_3", "KILLTHEPOU", 0.5, 4.2, 6.0, 1],
@@ -1516,6 +1517,16 @@ body{padding:0;display:flex;flex-direction:column;min-height:100vh;min-height:10
     return v;
   }
 
+  // ---------- which HOME set (3D · 2D · ETC) each work's clips play on ----------
+  // which category each work belongs to (Claude's first sorting; changeable per work in the clip editor, settings ⑥)
+  const WORK_CAT = { 'HOME': '3D', 'KILLTHEPOU': '3D', '3D모션': '3D', 'ROBOTBIRD': '3D', '공룡': '3D', '별 로고': '3D',
+    '한옥·다보탑': '3D', '응원봉': '3D', 'REDSHIP': '3D', '홀': '3D', 'playground': '3D', '훈장': '3D',
+    '웹툰': '2D', 'SOULWANDER': '2D', '과학을 합니다': '2D', '피땀눈물': '2D', '고리쇼츠': '2D',
+    '자기소개': 'ETC', '사라질 사람': 'ETC' };
+  const CAT_KEY = 'ozhertz-cats';
+  let catEdits = {}; try { catEdits = JSON.parse(localStorage.getItem(CAT_KEY) || '{}') || {}; } catch (e) {}
+  const catOf = work => catEdits[work] || WORK_CAT[work] || 'ETC';
+
   // ---- clip editor (settings ⑥; the public site hides the settings, so only the preview has it) ----
   // (its own function scope: a function declared in a bare block would overwrite the page's functions of the same name, like build)
   (() => {
@@ -1533,7 +1544,7 @@ body{padding:0;display:flex;flex-direction:column;min-height:100vh;min-height:10
     }
     function counts() {
       const all = REEL_DEF.map(reelOf), on = all.filter(c => c.on), sec = on.reduce((p, c) => p + c.b - c.a, 0);
-      const t = `켜짐 ${on.length} / ${all.length}개 · 한 바퀴 약 ${Math.round(sec)}초 · 바꾼 클립 ${Object.keys(reelEdits).length}개`;
+      const t = `켜짐 ${on.length} / ${all.length}개 · 한 바퀴 약 ${Math.round(sec)}초 · 바꾼 클립 ${Object.keys(reelEdits).length}개` + (Object.keys(catEdits).length ? ` · 바꾼 분류 ${Object.keys(catEdits).length}개` : '');
       sumEl.textContent = t; countEl.textContent = `${on.length}/${all.length}`;
     }
     counts();
@@ -1591,6 +1602,18 @@ body{padding:0;display:flex;flex-direction:column;min-height:100vh;min-height:10
         if (d[1] !== work) {
           work = d[1]; const h = document.createElement('div'); h.className = 'reelEd-work';
           const n = REEL_DEF.filter(x => x[1] === work).length; h.innerHTML = `${work} <span>${n}개</span>`;
+          // which HOME set this work plays on (3D · 2D · ETC)
+          const sel = document.createElement('select'); sel.className = 'ctl'; sel.setAttribute('aria-label', `${work}: HOME에서 나오는 TV`);
+          sel.style.cssText = 'font-size: 12px; padding: 2px 6px; margin-left: 4px;';
+          sel.innerHTML = CATS.map(c => `<option value="${c.label}">HOME ${c.label} TV</option>`).join('');
+          sel.value = catOf(work); const wk = work;
+          sel.addEventListener('change', () => {
+            if (sel.value === (WORK_CAT[wk] || 'ETC')) delete catEdits[wk]; else catEdits[wk] = sel.value;
+            try { localStorage.setItem(CAT_KEY, JSON.stringify(catEdits)); } catch (e) {}
+            CATP.forEach(P => { P.k = P.list.length; });    // each set picks up the new sorting at its next clip
+            counts();
+          });
+          h.append(sel);
           grid = document.createElement('div'); grid.className = 'reelEd-grid'; list.append(h, grid);
         }
         grid.append(card(d));
@@ -1610,11 +1633,12 @@ body{padding:0;display:flex;flex-direction:column;min-height:100vh;min-height:10
     document.getElementById('reelEdClose').addEventListener('click', close);
     ed.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
     document.getElementById('reelEdReset').addEventListener('click', () => {
-      reelEdits = {}; try { localStorage.removeItem(REEL_KEY); } catch (e) {}
+      reelEdits = {}; catEdits = {}; try { localStorage.removeItem(REEL_KEY); localStorage.removeItem(CAT_KEY); } catch (e) {}
+      list.querySelectorAll('.reelEd-work select').forEach(sel => { sel.value = catOf(sel.getAttribute('aria-label').split(':')[0]); });
       reelBuild(); reel.pool = []; reel.queue = []; cards.forEach(k => k.sync()); counts();
     });
     document.getElementById('reelEdCopy').addEventListener('click', () => {
-      const text = 'OZHERTZ_REEL ' + JSON.stringify(reelEdits), box = document.getElementById('reelEdBox');
+      const text = 'OZHERTZ_REEL ' + JSON.stringify(reelEdits) + (Object.keys(catEdits).length ? ' OZHERTZ_CATS ' + JSON.stringify(catEdits) : ''), box = document.getElementById('reelEdBox');
       box.value = text; box.hidden = false;
       try { navigator.clipboard.writeText(text).then(() => { sumEl.textContent = '복사했어요. 대화창에 붙여넣어 주세요'; setTimeout(counts, 2500); }, () => box.select()); } catch (e) { box.select(); }
     });
@@ -2597,6 +2621,8 @@ body{padding:0;display:flex;flex-direction:column;min-height:100vh;min-height:10
     for (const c of [[cGlow, xGlow], [cHalo, xHalo]]) c[1].clearRect(0, 0, c[0].width, c[0].height);
   }
   document.getElementById('replay').addEventListener('click', () => { introGate = false; replay(); });
+  // the whole site from the very start, as on a first visit (HOME's title clip, then the opening): simply open the page again
+  document.getElementById('restartAll').addEventListener('click', () => { try { history.scrollRestoration = 'manual'; } catch (e) {} scrollTo(0, 0); location.reload(); });
   const slowBtn = document.getElementById('slow');
   slowBtn.addEventListener('click', () => {
     const cur = now(); slow = !slow; slowBtn.setAttribute('aria-pressed', slow);
@@ -2885,6 +2911,33 @@ body{padding:0;display:flex;flex-direction:column;min-height:100vh;min-height:10
   // the other three screens: static → a bright line → picture (crops of the HOME key visual for now)
   const SCREENS = [1, 2, 3].map(() => { const c = document.createElement('canvas'); c.width = 320; c.height = 240; return c; });
   const CROPS = [[0.05, 0.1, 0.42], [0.42, 0.25, 0.4], [0.22, 0.4, 0.45]];
+  // ---------- the three lit sets play their category's clips (the reel's clips, sorted by work) ----------
+  // one <video> per set; a clip runs from its in to its out point, then the next one (a new shuffle each round), with a
+  // flicker of static at each cut. They only play while HOME is up; the last good frame stays while the next one loads.
+  const CATP = [0, 1, 2].map(() => { const v = document.createElement('video'); v.muted = true; v.defaultMuted = true; v.playsInline = true; v.preload = 'auto';
+    v.setAttribute('muted', ''); v.setAttribute('playsinline', ''); return { v, list: [], k: -1, cut: -9, since: 0, run: false, frame: null }; });
+  function catNext(P, i) {
+    if (P.k + 1 >= P.list.length || P.k < 0) {           // a new round, shuffled (not starting on the clip that just played)
+      const prev = P.list[P.k]; P.list = REEL_DEF.map(reelOf).filter(c => c.on && !c.intro && catOf(c.work) === CATS[i].label);
+      for (let k = P.list.length - 1; k > 0; k--) { const j = Math.floor(Math.random() * (k + 1)); [P.list[k], P.list[j]] = [P.list[j], P.list[k]]; }
+      if (P.list.length > 1 && prev && P.list[0].id === prev.id) P.list.push(P.list.shift());
+      P.k = -1; if (!P.list.length) return;
+    }
+    const c = P.list[++P.k]; P.cut = P.since = performance.now() / 1000;
+    P.v.src = c.src + REEL_EXT; P.v.load();
+    P.v.onloadedmetadata = () => { P.v.currentTime = c.a; P.v.play().catch(() => {}); };
+  }
+  function catTick() {
+    const nowS = performance.now() / 1000;
+    CATP.forEach((P, i) => {
+      if (!P.run) { P.run = true; P.k = -1; catNext(P, i); return; }
+      const c = P.list[P.k]; if (!c) return;
+      if (document.hidden) return;
+      if ((P.v.readyState >= 2 && P.v.currentTime >= c.b) || P.v.ended || nowS - P.since > c.b - c.a + 5) catNext(P, i);
+    });
+  }
+  function catStop() { CATP.forEach(P => { if (!P.run) return; P.run = false; P.v.pause(); }); }
+  document.addEventListener('visibilitychange', () => CATP.forEach(P => { if (P.run) { if (document.hidden) P.v.pause(); else { P.since = performance.now() / 1000; P.v.play().catch(() => {}); } } }));
   function drawSetScreen(i, on) {
     const c = SCREENS[i - 1], x = c.getContext('2d'), w = c.width, h = c.height, hot = HOME.hover === i;
     x.setTransform(1, 0, 0, 1, 0, 0); x.fillStyle = '#050608'; x.fillRect(0, 0, w, h);
@@ -2892,7 +2945,16 @@ body{padding:0;display:flex;flex-direction:column;min-height:100vh;min-height:10
     if (on < 0.35) { const img = x.createImageData(w, h); for (let p = 0; p < img.data.length; p += 4) { const v = Math.random() < 0.5 ? Math.random() * 130 * (on / 0.35) : 0; img.data[p] = img.data[p + 1] = img.data[p + 2] = v; img.data[p + 3] = 255; } x.putImageData(img, 0, 0); return c; }
     const k = clamp01((on - 0.35) / 0.3), sy = Math.max(0.01, k * k);
     x.save(); x.translate(w / 2, h / 2); x.scale(1, sy); x.translate(-w / 2, -h / 2);
-    if (kvReady) { const [cx, cy, cw] = CROPS[i - 1], sw = KV.width * cw, sh = sw * 3 / 4; x.filter = `brightness(${(1 + 3 * (1 - k) + (hot ? 0.25 : 0)).toFixed(2)})`; x.drawImage(KV, KV.width * cx, KV.height * cy, sw, sh, 0, 0, w, h); x.filter = 'none'; }
+    const P = CATP[i - 1], pv = P.v, bright = `brightness(${(1 + 3 * (1 - k) + (hot ? 0.25 : 0)).toFixed(2)})`;
+    if (P.run && pv.readyState >= 2 && pv.videoWidth) {       // the category's clip, cut to the set's 4:3 screen
+      const vh = pv.videoHeight, sw = Math.min(pv.videoWidth, vh * 4 / 3);
+      if (!P.frame) { P.frame = document.createElement('canvas'); P.frame.width = w; P.frame.height = h; }
+      const fx = P.frame.getContext('2d'); fx.drawImage(pv, (pv.videoWidth - sw) / 2, 0, sw, vh, 0, 0, w, h); P.has = true;
+    }
+    if (P.has) { x.filter = bright; x.drawImage(P.frame, 0, 0, w, h); x.filter = 'none'; }
+    else if (kvReady) { const [cx, cy, cw] = CROPS[i - 1], sw = KV.width * cw, sh = sw * 3 / 4; x.filter = bright; x.drawImage(KV, KV.width * cx, KV.height * cy, sw, sh, 0, 0, w, h); x.filter = 'none'; }
+    const cutA = 1 - (performance.now() / 1000 - P.cut) / 0.16;  // a flicker of static at each cut, like the main screen
+    if (cutA > 0) { for (let n = 0; n < 260; n++) { const v = Math.random() * 200 | 0; x.fillStyle = `rgba(${v},${v},${v},${(0.85 * cutA).toFixed(2)})`; x.fillRect(Math.random() * w, Math.random() * h, 6, 2); } }
     x.restore();
     x.fillStyle = 'rgba(0,0,0,.22)'; for (let y = 0; y < h; y += 3) x.fillRect(0, y, w, 1);
     if (hot && Math.random() < 0.5) { const y = Math.random() * h, bh = 4 + Math.random() * 14; x.drawImage(c, 0, y, w, bh, (Math.random() - 0.5) * 18, y, w, bh); }
