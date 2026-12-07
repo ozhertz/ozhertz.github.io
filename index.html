@@ -630,6 +630,7 @@ body{padding:0;display:flex;flex-direction:column;min-height:100vh;min-height:10
         <option value="A" selected>A · 크레딧이 올라가고 → 도트가 모여 명함</option>
         <option value="B">B · 크레딧 → 방송 종료 화면 → 꺼졌다 켜지며 명함</option>
         <option value="C">C · 크레딧 + 옆 화면에 작품 장면 → 그 화면이 명함으로</option>
+        <option value="D">D · 컬러바 → 줌아웃, 수많은 TV가 픽셀이 되어 명함</option>
         <option value="none">없음 · 바로 명함 (이전 방식)</option>
       </select>
     </label>
@@ -2841,20 +2842,23 @@ body{padding:0;display:flex;flex-direction:column;min-height:100vh;min-height:10
     const c = contactEl.querySelector('.ct-card'), r = c.getBoundingClientRect(), s = stage.getBoundingClientRect(), k = W / s.width;
     return { x: (r.left - s.left) * k, y: (r.top - s.top) * k, w: r.width * k, h: r.height * k };
   }
-  function endReveal() {                             // the card comes up the way it always has (its own switch-on)
-    contactEl.classList.remove('ending'); const ci = contactEl.querySelector('.ct-in'); ci.style.animation = 'none'; void ci.offsetWidth; ci.style.animation = '';
+  function endReveal(fade) {                         // the card comes up the way it always has (its own switch-on); fade: just fades in
+    contactEl.classList.remove('ending'); const ci = contactEl.querySelector('.ct-in'); ci.style.animation = 'none'; void ci.offsetWidth;
+    if (fade) { ci.style.opacity = '0'; ci.style.transition = 'opacity .7s ease'; void ci.offsetWidth; ci.style.opacity = '1'; setTimeout(() => { ci.style.transition = ''; ci.style.opacity = ''; ci.style.animation = ''; }, 800); }
+    else ci.style.animation = '';
     document.getElementById('endSr').textContent = '명함 · 연락처';
   }
-  function endStop() { END.on = false; cancelAnimationFrame(END.raf); endX.setTransform(1, 0, 0, 1, 0, 0); endX.clearRect(0, 0, endCv.width, endCv.height); if (END.vid) END.vid.pause(); }
+  function endStop() { END.on = false; endCv.style.opacity = ''; if (END.d) { END.d.vids.forEach(v => { v.pause(); v.removeAttribute('src'); v.load(); }); END.d = null; } cancelAnimationFrame(END.raf); endX.setTransform(1, 0, 0, 1, 0, 0); endX.clearRect(0, 0, endCv.width, endCv.height); if (END.vid) END.vid.pause(); }
   function endSkip() { if (!END.on) return; endStop(); endReveal(); }
   function endStart() {
     END.mode = document.getElementById('endMode')?.value || 'A';
     if (END.mode === 'none' || reduce) { endReveal(); return; }
-    contactEl.classList.add('ending'); END.on = true; END.t0 = performance.now() / 1000; END.frozen = null; END.stopT = 0; END.fT = 0;
+    contactEl.classList.add('ending'); END.on = true; END.t0 = performance.now() / 1000; END.frozen = null; END.stopT = 0; END.fT = 0; END.dT = 0;
+    if (END.mode === 'D') dPrep();
     endCv.width = Math.round(W * dpr); endCv.height = Math.round(H * dpr);
     END.lines = endLayout(END.mode === 'C' ? W * 0.29 : W / 2);
     { const TP = Math.max(3, H * 0.016), g = glyphBits('THE END'); END.title = { w: g.w * TP, h: g.h * TP, P: TP, pts: g.pts.map(([x, y]) => [x * TP, y * TP]) }; }
-    END.speed = (H + END.lines.P * 4 + END.lines.nameMid - H / 2) / (END.mode === 'B' ? 4.5 : 9);   // A·C: the name reaches the middle in about 9 s
+    END.speed = (H + END.lines.P * 4 + END.lines.nameMid - H / 2) / (END.mode === 'B' || END.mode === 'D' ? 4.5 : 9);   // A·C: the name reaches the middle in about 9 s
     document.getElementById('endSr').textContent = 'THE END — 엔딩 크레딧';
     if (END.mode === 'C') {                                          // the works, a second and a half each, on the small screen
       if (!END.vid) { const v = END.vid = document.createElement('video'); v.muted = true; v.defaultMuted = true; v.playsInline = true; v.setAttribute('muted', ''); v.setAttribute('playsinline', ''); }
@@ -2866,6 +2870,84 @@ body{padding:0;display:flex;flex-direction:column;min-height:100vh;min-height:10
   function endNextClip() {
     if (!END.clips.length) return; END.ck = (END.ck + 1) % END.clips.length; const c = END.clips[END.ck], v = END.vid;
     v.src = c.src + REEL_EXT; v.load(); v.onloadedmetadata = () => { v.currentTime = c.a + 0.3; v.play().catch(() => {}); }; END.cT = performance.now() / 1000;
+  }
+  // D: the colour bars snap on, then the camera pulls back: the bars are one set in a wall of countless TVs, each playing
+  // a different piece of the works; pulled far enough, every set is one pixel, and the pixels are the card
+  const D_CELL = [16, 9], D_SCR = [14.4, 8.1], D_COLS = 20, D_ROWS = 64, D_MID = [10, 32];   // the card = 20 × 64 sets
+  function dPrep() {
+    if (END.d) return END.d;
+    const d = END.d = { atlas: new Image(), avg: [], card: null, vids: [], ready: false };
+    d.atlas.onload = () => {                          // each thumbnail's average colour, for the sets too small to show a picture
+      const n = 106, cols = 11, c = document.createElement('canvas'); c.width = cols; c.height = Math.ceil(n / cols);
+      const x = c.getContext('2d'); x.drawImage(d.atlas, 0, 0, c.width, c.height); const px = x.getImageData(0, 0, c.width, c.height).data;
+      for (let i = 0; i < n; i++) d.avg.push([px[i * 4], px[i * 4 + 1], px[i * 4 + 2]]);
+      d.ready = true;
+    };
+    d.atlas.src = 'reel/atlas.jpg';
+    // the card, painted small: one colour per set
+    const logo = new Image(), qr = new Image(); let left = 2;
+    const paint = () => { if (--left) return;
+      const c = document.createElement('canvas'); c.width = 500; c.height = 900; const x = c.getContext('2d');
+      x.fillStyle = '#1c1915'; x.fillRect(0, 0, 500, 900); x.drawImage(logo, 0, 0, 500, 900); x.drawImage(qr, 0, 0, 500, 900);
+      x.fillStyle = '#f3e7d6'; x.font = '500 30px "IBM Plex Sans KR", sans-serif'; x.fillText('이혁진', 60, 900 - 150 - 22);
+      const s = document.createElement('canvas'); s.width = D_COLS; s.height = D_ROWS; const sx = s.getContext('2d'); sx.imageSmoothingQuality = 'high';
+      sx.drawImage(c, 0, 0, D_COLS, D_ROWS); const p = sx.getImageData(0, 0, D_COLS, D_ROWS).data;
+      d.card = []; for (let k = 0; k < D_COLS * D_ROWS; k++) d.card.push([p[k * 4], p[k * 4 + 1], p[k * 4 + 2]]);
+    };
+    logo.onload = qr.onload = paint; logo.onerror = qr.onerror = paint; logo.src = 'card/logo_p_fone.svg'; qr.src = 'card/qr_p_fone.svg';
+    // four live sets right around the bars, so the wall is moving where it is big enough to see
+    const pool = REEL_DEF.map(reelOf).filter(c => c.on && !c.intro).sort(() => Math.random() - 0.5), seen = new Set();
+    for (const c of pool) { if (seen.has(c.work) || d.vids.length >= 4) continue; seen.add(c.work);
+      const v = document.createElement('video'); v.muted = true; v.defaultMuted = true; v.playsInline = true; v.loop = true; v.setAttribute('muted', ''); v.setAttribute('playsinline', '');
+      v.src = c.src + REEL_EXT; v.onloadedmetadata = () => { v.currentTime = c.a; v.play().catch(() => {}); }; d.vids.push(v); }
+    return d;
+  }
+  function barsAt(X, x, y, w, h, words) {             // SMPTE-ish bars, the sign-off words under them
+    const bw = w / BARS.length;
+    BARS.forEach((c, i) => { X.fillStyle = c; X.fillRect(x + i * bw, y, bw + 0.5, h * 0.68); });
+    ['#0000c0', '#111', '#c000c0', '#111', '#00c0c0', '#111', '#c0c0c0'].forEach((c, i) => { X.fillStyle = c; X.fillRect(x + i * bw, y + h * 0.68, bw + 0.5, h * 0.08); });
+    X.fillStyle = '#0a0a0e'; X.fillRect(x, y + h * 0.76, w, h * 0.24);
+    if (words && w > 120) { bBits ||= [textBits('방송을 마칩니다', 13, 600), textBits('END OF TRANSMISSION · OzHertz', 9, 500)];
+      const [t1, t2] = bBits, Q = Math.max(1, h * 0.0068);
+      X.fillStyle = 'rgba(240,246,255,.95)'; for (const [a, b] of t1.pts) X.fillRect(x + w / 2 - t1.w * Q / 2 + a * Q, y + h * 0.8 + b * Q, Q * 0.62, Q * 0.62);
+      X.fillStyle = 'rgba(160,172,196,.95)'; for (const [a, b] of t2.pts) X.fillRect(x + w / 2 - t2.w * Q / 2 + a * Q, y + h * 0.8 + t1.h * Q + Q * 2 + b * Q, Q * 0.62, Q * 0.62); }
+    if (w > 60) { X.fillStyle = 'rgba(0,0,0,.22)'; const st = Math.max(2, h / 180); for (let yy = y; yy < y + h; yy += st * 1.5) X.fillRect(x, yy, w, Math.max(0.6, st * 0.5)); }
+  }
+  function endD(e, P) {
+    const T_SNAP = 7.4, T_ZOOM = 8.5, ZD = 7.0, d = dPrep();
+    if (e < T_SNAP) return;
+    endX.save(); endX.shadowBlur = 0;
+    if (e < T_ZOOM || !d.ready || !d.card) { barsAt(endX, 0, 0, W, H, true); endX.restore(); if (e > T_ZOOM + 3) { endReveal(); endStop(); } return; }
+    const u = clamp01((e - T_ZOOM) / ZD), ez = u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+    const r = cardRect(), s0 = W / D_SCR[0], s1 = r.h / (D_ROWS * D_CELL[1]), s = s0 * Math.pow(s1 / s0, ez);
+    const fx0 = (D_MID[0] + 0.5) * D_CELL[0], fy0 = (D_MID[1] + 0.5) * D_CELL[1], fx1 = D_COLS * D_CELL[0] / 2, fy1 = D_ROWS * D_CELL[1] / 2;
+    const fx = fx0 + (fx1 - fx0) * ez, fy = fy0 + (fy1 - fy0) * ez, ax = W / 2 + (r.x + r.w / 2 - W / 2) * ez, ay = H / 2 + (r.y + r.h / 2 - H / 2) * ez;
+    const m = smooth(clamp01((u - 0.5) / 0.42));       // late in the pull-back the sets take on the card's colours
+    endX.fillStyle = '#020305'; endX.fillRect(0, 0, W, H);
+    const cw = D_CELL[0] * s, ch = D_CELL[1] * s, i0 = Math.floor((fx - ax / s) / D_CELL[0]) - 1, i1 = Math.ceil((fx + (W - ax) / s) / D_CELL[0]) + 1;
+    const j0 = Math.floor((fy - ay / s) / D_CELL[1]) - 1, j1 = Math.ceil((fy + (H - ay) / s) / D_CELL[1]) + 1, big = cw > 26;
+    const bx = (D_CELL[0] - D_SCR[0]) / 2 * s, by = (D_CELL[1] - D_SCR[1]) / 2 * s, N = d.avg.length;
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      const x = ax + (i * D_CELL[0] - fx) * s, y = ay + (j * D_CELL[1] - fy) * s;
+      const inCard = i >= 0 && i < D_COLS && j >= 0 && j < D_ROWS, th = (((i * 73856093) ^ (j * 19349663)) >>> 0) % N;
+      const mid = i === D_MID[0] && j === D_MID[1], tgt = inCard ? d.card[j * D_COLS + i] : [2, 3, 5];
+      if (big) {
+        endX.fillStyle = '#16181c'; endX.fillRect(x + 0.5, y + 0.5, cw - 1, ch - 1);                  // the set
+        const sx = x + bx, sy = y + by, sw = cw - 2 * bx, sh = ch - 2 * by;
+        const k = mid ? -1 : (i === D_MID[0] && Math.abs(j - D_MID[1]) === 1) ? (j > D_MID[1] ? 0 : 1) : (j === D_MID[1] && Math.abs(i - D_MID[0]) === 1) ? (i > D_MID[0] ? 2 : 3) : -2;
+        if (mid) barsAt(endX, sx, sy, sw, sh, true);
+        else if (k >= 0 && d.vids[k] && d.vids[k].readyState >= 2) { const v = d.vids[k]; endX.drawImage(v, sx, sy, sw, sh); }
+        else endX.drawImage(d.atlas, (th % 11) * 96, Math.floor(th / 11) * 54, 96, 54, sx, sy, sw, sh);
+        if (m > 0) { endX.fillStyle = `rgba(${tgt[0]},${tgt[1]},${tgt[2]},${m.toFixed(3)})`; endX.fillRect(x, y, cw, ch); }
+      } else {                                         // a set is a few pixels now: its picture is one colour
+        const c = mid ? [150, 150, 150] : d.avg[th], q = Math.min(1, m * 1.05);
+        endX.fillStyle = `rgb(${(c[0] + (tgt[0] - c[0]) * q) | 0},${(c[1] + (tgt[1] - c[1]) * q) | 0},${(c[2] + (tgt[2] - c[2]) * q) | 0})`;
+        endX.fillRect(x, y, Math.max(1, cw - (cw > 6 ? 1 : 0)), Math.max(1, ch - (ch > 6 ? 1 : 0)));
+      }
+    }
+    endX.restore();
+    if (u >= 1 && contactEl.classList.contains('ending')) { endReveal(true); END.dT = e; }
+    if (END.dT) { const g = clamp01((e - END.dT) / 0.7); endX.globalAlpha = 1; if (g >= 1) endStop(); else endCv.style.opacity = (1 - g).toFixed(3); }
   }
   function endFrame() {
     if (!END.on) return; END.raf = requestAnimationFrame(endFrame);
@@ -2879,15 +2961,16 @@ body{padding:0;display:flex;flex-direction:column;min-height:100vh;min-height:10
     dotsAt(tb.pts.slice(0, litN), tx, titleY, TP, [240, 246, 255], 1);
     // the roll: starts just below the screen and goes up; in A and C it stops with the name in the middle
     const startY = H + P * 4, stopRoll = L.nameMid !== undefined ? (startY + L.nameMid - H / 2) : Infinity;
-    const roll = END.mode === 'B' ? rollY : Math.min(rollY, stopRoll), stopped = END.mode !== 'B' && rollY >= stopRoll;
+    const quick = END.mode === 'B' || END.mode === 'D', roll = quick ? rollY : Math.min(rollY, stopRoll), stopped = !quick && rollY >= stopRoll;
     if (stopped && !END.stopT) END.stopT = e;
     const hold = END.stopT ? e - END.stopT : 0, collect = (END.mode === 'A' && hold > 0.9 && !END.frozen) ? [] : null;
     if (!END.frozen || END.mode !== 'A') for (const ln of L) {
-      const a = clamp01((e - T_ROLL) / 0.3) * (END.mode === 'B' ? 1 - clamp01((e - 7.2) / 0.5) : 1);
+      const a = clamp01((e - T_ROLL) / 0.3) * (quick ? 1 - clamp01((e - 7.2) / 0.5) : 1);
       dotsAt(ln.pts, 0, startY - roll, P, END_COL[ln.kind] || END_COL.v, a, collect);
     }
     if (END.mode === 'A') endA(e, hold, collect, P);
     else if (END.mode === 'B') endB(e, P);
+    else if (END.mode === 'D') endD(e, P);
     else endC(e, hold, P);
   }
   // A: the dots on screen fly to the card's outline (a shell of light), flash, and the card switches on
