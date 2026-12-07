@@ -1078,10 +1078,18 @@ body{padding:0;display:flex;flex-direction:column;min-height:100vh;min-height:10
     return 1 - 0.04 * vnoise(T * 0.8 + g * 3) - gate * 0.6 * fbm(T * 6 + g * 9);
   }
 
+  // On the first visit the picture opens on HOME's title (the reel's intro clip) and the opening waits for it: the clock
+  // holds just before the frost until that clip cuts to the next one (reelSwap), then the logo sequence runs on.
+  let introGate = false, introT = 0;
   function now() {
     const real = performance.now();
-    if (!slow) return (real - t0) / 1000;
-    return slowBase + (real - slowAt) / 1000 * 0.35;
+    let t = slow ? slowBase + (real - slowAt) / 1000 * 0.35 : (real - t0) / 1000;
+    if (introGate && (reel.armed || real - introT > 15000)) introGate = false;   // video blocked or stuck: don't keep the logo waiting
+    if (introGate && t > TL.frostStart) {                                         // hold here: move the start along with real time
+      if (slow) slowBase -= t - TL.frostStart; else t0 += (t - TL.frostStart) * 1000;
+      t = TL.frostStart;
+    }
+    return t;
   }
 
   // ---------- automatic quality: if frames come too slowly, step down so it stays smooth ----------
@@ -1389,8 +1397,9 @@ body{padding:0;display:flex;flex-direction:column;min-height:100vh;min-height:10
   // is already loaded when the current one ends. Until a clip has a frame the still (KV) stays.
   // Every clip file has 1.5 s of spare picture before and after the part that plays (tools/reel/build_all.py), so
   // the in/out points can move both ways in the clip editor (settings ⑥) without cutting new files.
-  // [file, work, in (s), out (s), file length (s), on (1) or a spare (0), 1 = one of HOME's fixed first clips]
+  // [file, work, in (s), out (s), file length (s), on (1) or a spare (0), 1 = one of HOME's fixed first clips, 2 = the intro]
   const REEL_DEF = [
+    ["home_logo", "HOME", 0.6, 6.6, 7.53, 1, 2],   // 2: the intro — always first, the opening logo waits for it
     ["home_1", "HOME", 0.5, 3.8, 6.0, 1, 1], ["home_2", "HOME", 1.1, 5, 6.0, 1], ["home_3", "HOME", 2.1, 4.5, 6.0, 1], ["home_4", "HOME", 0, 5.7, 6.0, 1, 1], ["home_5", "HOME", 0, 6, 6.0, 1], ["home_6", "HOME", 1.3, 6, 6.0, 1, 1],
     ["home_7", "HOME", 0, 6, 6.0, 1], ["home_8", "HOME", 1.2, 6, 6.0, 1], ["home_9", "HOME", 0, 5.5, 6.0, 1], ["home_10", "HOME", 0, 4.6, 6.0, 1], ["home_11", "HOME", 1.5, 4.5, 6.0, 0], ["home_12", "HOME", 0.1, 5.5, 6.0, 1], ["home_13", "HOME", 0.1, 4.5, 6.0, 1], ["home_14", "HOME", 0.8, 3.8, 6.0, 1], ["home_15", "HOME", 1.5, 6, 6.0, 0], ["home_16", "HOME", 3.9, 6, 6.0, 0],
     ["kill_1", "KILLTHEPOU", 0.1, 5, 6.0, 1], ["kill_2", "KILLTHEPOU", 1.5, 6, 6.0, 1], ["kill_3", "KILLTHEPOU", 0.5, 4.2, 6.0, 1],
@@ -1419,7 +1428,7 @@ body{padding:0;display:flex;flex-direction:column;min-height:100vh;min-height:10
   let reelEdits = {}; try { reelEdits = JSON.parse(localStorage.getItem(REEL_KEY) || '{}') || {}; } catch (e) {}
   for (const d of REEL_DEF) { const e = reelEdits[d[0]];   // a change that has since become the default is no longer a change
     if (e && !!e[0] === !!d[5] && Math.abs(e[1] - d[2]) < 0.01 && Math.abs(e[2] - d[3]) < 0.01) delete reelEdits[d[0]]; }
-  function reelOf(d) { const e = reelEdits[d[0]]; return { id: d[0], work: d[1], src: 'reel/' + d[0], on: e ? !!e[0] : !!d[5], a: e ? e[1] : d[2], b: e ? e[2] : d[3], len: d[4], first: !!d[6] }; }
+  function reelOf(d) { const e = reelEdits[d[0]]; return { id: d[0], work: d[1], src: 'reel/' + d[0], on: e ? !!e[0] : !!d[5], a: e ? e[1] : d[2], b: e ? e[2] : d[3], len: d[4], first: !!d[6], intro: d[6] === 2 }; }
   const REEL = { first: [], clips: [] };
   // 3D renders (still images): a model's images come as one set, back to back; the sets and the other clips keep the
   // spacing rule between them
@@ -1433,6 +1442,7 @@ body{padding:0;display:flex;flex-direction:column;min-height:100vh;min-height:10
   const REEL_EXT = document.createElement('video').canPlayType('video/mp4; codecs="avc1.4D401F"') ? '.mp4' : '.webm';
   const reel = { fails: 0, v: [0, 1].map(() => { const v = document.createElement('video'); v.muted = true; v.defaultMuted = true; v.playsInline = true; v.setAttribute('playsinline', ''); v.preload = 'auto'; return v; }),
     cur: 0, first: [...REEL.first], pool: [], queue: [], hist: [], last: null, cutT: -9, has: false, clip: [null, null], started: false };
+  introGate = !reduce && !!(REEL.first[0] && REEL.first[0].intro); introT = performance.now();
   // the next clip: HOME's fixed opening first; then, each pick avoids the works of the last two clips (so the same work
   // never comes right after itself, nor one later, whenever another work is left), and among what is allowed it leans
   // towards works with more clips still to play, so a round does not end with one work bunched together. A round is
@@ -1486,6 +1496,7 @@ body{padding:0;display:flex;flex-direction:column;min-height:100vh;min-height:10
     ev.forEach(t => addEventListener(t, go, { capture: true, passive: true }));
   }
   function reelSwap() {
+    if (reel.clip[reel.cur] && reel.clip[reel.cur].intro) introGate = false;   // HOME's title is over: the opening goes on
     const old = reel.cur; reel.cur ^= 1; reel.last = reel.clip[reel.cur] ? reel.clip[reel.cur].work : reel.last;
     reel.cutT = reel.since = performance.now() / 1000; const c = reel.clip[reel.cur]; reel.v[reel.cur].currentTime = c ? c.a : 0; reelPlay(reel.v[reel.cur]);
     reelLoad(old);                                               // the one that just ended fetches the clip after next
@@ -2577,7 +2588,7 @@ body{padding:0;display:flex;flex-direction:column;min-height:100vh;min-height:10
     POWER = 'on'; powerBtn.classList.remove('off'); stage.classList.remove('is-off'); powerBtn.setAttribute('aria-label', '화면 끄기');
     for (const el of powerLayers()) { el.style.transform = ''; el.style.filter = ''; el.style.opacity = ''; }
     toc.style.visibility = '';
-    replay();                                      // the opening runs again from black, starting with the CRT power-on
+    introGate = false; replay();                   // the opening runs again from black, starting with the CRT power-on
   }
   stage.addEventListener('click', () => { if (POWER === 'off') powerOn(); });
   function replay() {
@@ -2585,7 +2596,7 @@ body{padding:0;display:flex;flex-direction:column;min-height:100vh;min-height:10
     t0 = performance.now(); slowAt = t0; slowBase = 0;
     for (const c of [[cGlow, xGlow], [cHalo, xHalo]]) c[1].clearRect(0, 0, c[0].width, c[0].height);
   }
-  document.getElementById('replay').addEventListener('click', replay);
+  document.getElementById('replay').addEventListener('click', () => { introGate = false; replay(); });
   const slowBtn = document.getElementById('slow');
   slowBtn.addEventListener('click', () => {
     const cur = now(); slow = !slow; slowBtn.setAttribute('aria-pressed', slow);
@@ -2631,7 +2642,7 @@ body{padding:0;display:flex;flex-direction:column;min-height:100vh;min-height:10
   function skipIntro() {
     skipArm = 0; clearTimeout(skipTimer); skipHint(false);
     if (slow) slowBtn.click();
-    t0 = performance.now() - (TL.glitch + 0.4) * 1000;   // straight to the settled menu
+    introGate = false; t0 = performance.now() - (TL.glitch + 0.4) * 1000;   // straight to the settled menu
   }
   document.getElementById('skipFont').addEventListener('input', () => { skipHint(true, 'intro'); clearTimeout(skipTimer); skipTimer = setTimeout(() => skipHint(false), 1500); });
   for (const [id, out, unit] of [['skipSize', 'oSkipSize', 'px'], ['skipDot', 'oSkipDot', '%']]) {   // preview the hint while tuning it
