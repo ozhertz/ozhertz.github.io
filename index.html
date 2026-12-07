@@ -526,6 +526,7 @@ body{padding:0;display:flex;flex-direction:column;min-height:100vh;min-height:10
     <label for="pressBg">누름 세기 · 배경 <input id="pressBg" type="range" min="0" max="300" step="10" value="180"><output id="pressBgOut" for="pressBg">180%</output></label>
     <label for="pressDots">누름 세기 · 도트 <input id="pressDots" type="range" min="0" max="100" step="5" value="25"><output id="pressDotsOut" for="pressDots">25%</output></label>
     <label for="pressLag">누름이 따라오는 지연 <input id="pressLag" type="range" min="0" max="100" step="5" value="55"><output id="pressLagOut" for="pressLag">55%</output></label>
+    <label for="tvLines">옛 TV 가로 노이즈 <input id="tvLines" type="range" min="0" max="100" step="5" value="50"><output id="tvLinesOut" for="tvLines">50%</output></label>
     <label for="pressLife">누름 잔상 길이 <input id="pressLife" type="range" min="0.4" max="3" step="0.1" value="1.6"><output id="pressLifeOut" for="pressLife">1.6초</output></label>
   </div>
   </details>
@@ -677,7 +678,7 @@ body{padding:0;display:flex;flex-direction:column;min-height:100vh;min-height:10
       const i = Math.max(0, Math.min(sel.options.length - 1, sel.selectedIndex + step)); if (i === sel.selectedIndex) return;
       sel.selectedIndex = i; sel.dispatchEvent(new Event('input', { bubbles: true })); sel.dispatchEvent(new Event('change', { bubbles: true }));
     }, { passive: false }); }
-  const SETTING_IDS = ['bandAmt', 'camFollowX', 'camFollowY', 'typeBase', 'typeMode', 'typeSecDur', 'typeBody', 'typeStart', 'typeStartDur', 'skipSize', 'skipFont', 'skipDot', 'homeCx', 'homeCy', 'homeW', 'tLight', 'fBlur', 'rgbAmt', 'fLen', 'fCore', 'fGlow', 'fGlowAmt', 'fCount', 'fFlick', 'fTint', 'zoomStart', 'frost', 'reflAmt', 'streakAmt', 'dome', 'mouse', 'ripple', 'rippleDots', 'pressBg', 'pressDots', 'curve', 'tScreen', 'tPower', 'tWait', 'tFrost', 'tHold', 'tMove', 'tPx', 'tBloom', 'tWarp', 'pRecede', 'pMerge', 'tAmb', 'pCurve', 'silAmt', 'pBar', 'pZoom2', 'dotGap', 'dotSize', 'pressLag', 'pressLife', 'roomAmt', 'roomBlur', 'typeAccel', 'typeBeat', 'typeHome', 'homeDur', 'homeSway', 'homeSwayAmt', 'homeSwaySpd', 'htGap', 'htFont', 'htSize', 'htBright', 'htGlow', 'htMorph', 'htBack'];
+  const SETTING_IDS = ['bandAmt', 'camFollowX', 'camFollowY', 'typeBase', 'typeMode', 'typeSecDur', 'typeBody', 'typeStart', 'typeStartDur', 'skipSize', 'skipFont', 'skipDot', 'homeCx', 'homeCy', 'homeW', 'tLight', 'fBlur', 'rgbAmt', 'fLen', 'fCore', 'fGlow', 'fGlowAmt', 'fCount', 'fFlick', 'fTint', 'zoomStart', 'frost', 'reflAmt', 'streakAmt', 'dome', 'mouse', 'ripple', 'rippleDots', 'pressBg', 'pressDots', 'curve', 'tScreen', 'tPower', 'tWait', 'tFrost', 'tHold', 'tMove', 'tPx', 'tBloom', 'tWarp', 'pRecede', 'pMerge', 'tAmb', 'pCurve', 'silAmt', 'pBar', 'pZoom2', 'dotGap', 'dotSize', 'pressLag', 'pressLife', 'roomAmt', 'roomBlur', 'typeAccel', 'typeBeat', 'typeHome', 'homeDur', 'homeSway', 'homeSwayAmt', 'homeSwaySpd', 'htGap', 'htFont', 'htSize', 'htBright', 'htGlow', 'htMorph', 'htBack', 'tvLines'];
   const STORE_KEY = 'ozhertz-opening-settings';
   function collectSettings() { const o = { v: 4 }; for (const id of SETTING_IDS) { const el = document.getElementById(id); if (el) o[id] = el.type === 'checkbox' ? el.checked : el.value; } return o; }
   function saveSettings() { try { localStorage.setItem(STORE_KEY, JSON.stringify(collectSettings())); } catch (e) {} }
@@ -1319,13 +1320,22 @@ body{padding:0;display:flex;flex-direction:column;min-height:100vh;min-height:10
     if (!gl) return;
     const vs = `attribute vec2 p; varying vec2 v; void main(){ v = p * .5 + .5; gl_Position = vec4(p, 0., 1.); }`;
     const fs = `precision highp float; varying vec2 v; uniform sampler2D img;
-      uniform float dome, on, noise, seed; uniform vec2 res, off, size;
+      uniform float dome, on, noise, seed, tvN, time; uniform vec2 res, off, size;
       uniform vec3 rip[12]; uniform float ripR, ripK;
+      float h1(float n) { return fract(sin(n) * 43758.5453); }
       void main(){
         vec2 px = vec2(v.x, 1. - v.y) * res;                 // output pixel, y down
+        // old TV, horizontal interference: every so often a band of lines slips sideways (a tear), and the rows
+        // always waver by a hair
+        float row = px.y / res.y, slot = floor(time * 1.3);
+        float burst = step(.8, h1(slot * 91.7)) * tvN;       // about one slot in five
+        float band = exp(-pow((row - h1(slot * 13.1)) / (.03 + .05 * h1(slot * 5.3)), 2.));
+        float lineN = h1(floor(px.y / 3.) * 1.31 + floor(time * 30.) * 7.7) - .5;
+        float shift = lineN * (res.x * .04 * burst * band + res.x * .0012 * tvN);
         vec2 c = res * .5, d = (px - c) / c;
         float k = 1. - dome * dot(d, d);                     // same bulge as the dots
         vec2 sp = c + (px - c) / k;                          // where this pixel came from
+        sp.x += shift;
         // pressing a convex mirror: around the cursor the picture is drawn in toward the pressed point
         // (a soft pinch), then relaxes
         float press = 0., edge = 0.; vec2 push = vec2(0.);
@@ -1343,6 +1353,12 @@ body{padding:0;display:flex;flex-direction:column;min-height:100vh;min-height:10
         if (uv.x >= 0. && uv.x <= 1. && uv.y >= 0. && uv.y <= 1. && k > 0.) {
           col = mix(col, texture2D(img, uv).rgb, on);
         }
+        if (tvN > 0. && k > 0.) {
+          col *= 1. - .07 * tvN * (.5 + .5 * sin((row + time * .06) * 6.2832));     // a dim hum bar rolling slowly down
+          float ls = floor(px.y / 2.) * 1.7 + floor(time * 24.) * 31.;               // now and then a thin white line flickers across
+          if (h1(ls) > 1. - .004 * tvN) { float st = h1(floor(px.x / 7.) + ls); col = mix(col, vec3(.85), .55 * st * st); }
+          col = mix(col, vec3(h1(dot(floor(px / 2.), vec2(1.7, 113.1)) + time)), .35 * burst * band);   // snow inside a tear
+        }
         if (noise > 0.) {                                    // a channel change between reel clips: a moment of static
           float n = fract(sin(dot(floor(px / 2.) + seed, vec2(12.9898, 78.233))) * 43758.5453);
           col = mix(col, vec3(n * .55), noise);
@@ -1355,7 +1371,7 @@ body{padding:0;display:flex;flex-direction:column;min-height:100vh;min-height:10
     const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
     const loc = gl.getAttribLocation(glProg, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-    for (const n of ['dome', 'on', 'res', 'off', 'size', 'ripR', 'ripK', 'noise', 'seed']) U[n] = gl.getUniformLocation(glProg, n);
+    for (const n of ['dome', 'on', 'res', 'off', 'size', 'ripR', 'ripK', 'noise', 'seed', 'tvN', 'time']) U[n] = gl.getUniformLocation(glProg, n);
     U.rip = gl.getUniformLocation(glProg, 'rip');
     glTex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, glTex);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
@@ -1609,6 +1625,7 @@ body{padding:0;display:flex;flex-direction:column;min-height:100vh;min-height:10
       gl.viewport(0, 0, w, h);
       gl.uniform1f(U.dome, DOME); gl.uniform1f(U.on, on);
       const cut = clamp01(1 - (performance.now() / 1000 - reel.cutT) / 0.16);   // static for a moment after each cut
+      gl.uniform1f(U.tvN, reduce ? 0 : +document.getElementById('tvLines').value / 100); gl.uniform1f(U.time, (performance.now() / 1000) % 1000);
       gl.uniform1f(U.noise, cut * 0.85); gl.uniform1f(U.seed, Math.floor(performance.now() / 50) % 97);
       gl.uniform2f(U.res, w, h); gl.uniform2f(U.off, dx, dy); gl.uniform2f(U.size, dw, dh);
       // ripples, mapped from stage coordinates into this canvas's pixels
@@ -1631,7 +1648,7 @@ body{padding:0;display:flex;flex-direction:column;min-height:100vh;min-height:10
 
   // glass controls
   const frostEl = document.getElementById('frost'), reflEl = document.getElementById('reflAmt'), domeEl = document.getElementById('dome');
-  for (const [id, out] of [['pressBg', 'pressBgOut'], ['pressDots', 'pressDotsOut'], ['pressLag', 'pressLagOut'], ['pressLife', 'pressLifeOut']]) {
+  for (const [id, out] of [['tvLines', 'tvLinesOut'], ['pressBg', 'pressBgOut'], ['pressDots', 'pressDotsOut'], ['pressLag', 'pressLagOut'], ['pressLife', 'pressLifeOut']]) {
     const el = document.getElementById(id), o = document.getElementById(out);
     const show = () => { o.value = id === 'pressLife' ? (+el.value).toFixed(1) + '초' : el.value + '%'; }; el.addEventListener('input', show); show();
   }
