@@ -176,6 +176,10 @@ h1 { margin: 2px 0 0; font-size: clamp(18px, 2.4vw, 22px); font-weight: 600; let
 @keyframes ctOn { 0% { transform: scale(1.02, .006); filter: brightness(4); opacity: .3; } 35% { transform: scale(1, .03); filter: brightness(3); opacity: 1; }
   70% { transform: scale(1, 1.02); filter: brightness(1.3); } 100% { transform: none; filter: none; } }
 @keyframes ctFade { from { opacity: 0; } }
+/* THE END: credits first (drawn as dots on #endCv), the card comes up at the end */
+.ct-end { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.contact.ending .ct-card { visibility: hidden; }
+.contact.ending .ct-scrim { background: rgba(2,3,5,.95); }
 @media (prefers-reduced-motion: reduce) { .ct-in, .ct-scrim { animation: none; } }   /* over the white screen of the way into PROFILE: black dots on white, white on dark */
 @media (prefers-reduced-motion: reduce) { .skip { transition: none; } }
 /* standby LED on the bezel, top-left: blinks while the set is on; click it to switch the screen off */
@@ -389,6 +393,8 @@ body{padding:0;display:flex;flex-direction:column;min-height:100vh;min-height:10
     </section>
     <div class="contact" id="contact" hidden>
       <div class="ct-scrim" id="ctScrim"></div>
+      <canvas class="ct-end" id="endCv" aria-hidden="true"></canvas>
+      <span class="sr-only" id="endSr" role="status" aria-live="polite"></span>
       <div class="ct-card" role="dialog" aria-label="명함 · 연락처" aria-modal="false">
         <div class="ct-in">
           <div class="ct-smoke"></div>
@@ -616,6 +622,21 @@ body{padding:0;display:flex;flex-direction:column;min-height:100vh;min-height:10
     <span style="font-size: 12px; color: var(--ink-dim);">클립마다 보기 · 앞뒤 길이 · 넣기/빼기. 바꾸면 바로 배경에 적용돼요(이 브라우저에만 저장).</span>
   </div>
   </details>
+  <details class="panel" id="pnlEnd">
+  <summary>⑦ THE END · 엔딩 크레딧</summary>
+  <div class="timing">
+    <label for="endMode">엔딩 연출 (THE END를 누르면)
+      <select id="endMode" style="grid-column: 1 / -1; font: inherit; font-size: 13px; color: var(--ink); background: rgba(255,255,255,.05); border: 1px solid var(--line); border-radius: 4px; padding: 6px 8px;">
+        <option value="A" selected>A · 크레딧이 올라가고 → 도트가 모여 명함</option>
+        <option value="B">B · 크레딧 → 방송 종료 화면 → 꺼졌다 켜지며 명함</option>
+        <option value="C">C · 크레딧 + 옆 화면에 작품 장면 → 그 화면이 명함으로</option>
+        <option value="none">없음 · 바로 명함 (이전 방식)</option>
+      </select>
+    </label>
+    <button class="ctl" id="endTry" type="button" style="align-self: end;">THE END 바로 보기</button>
+    <div class="sum">엔딩 중에 화면을 누르면 바로 명함으로 넘어가요. 크레딧 문구는 아직 초안이에요.</div>
+  </div>
+  </details>
   <!-- the clip editor: every clip of the reel (and spare ones, off), to watch, trim and switch on/off -->
   <div class="reelEd" id="reelEd" hidden role="dialog" aria-modal="true" aria-labelledby="reelEdTitle">
     <div class="reelEd-bar">
@@ -679,7 +700,7 @@ body{padding:0;display:flex;flex-direction:column;min-height:100vh;min-height:10
       const i = Math.max(0, Math.min(sel.options.length - 1, sel.selectedIndex + step)); if (i === sel.selectedIndex) return;
       sel.selectedIndex = i; sel.dispatchEvent(new Event('input', { bubbles: true })); sel.dispatchEvent(new Event('change', { bubbles: true }));
     }, { passive: false }); }
-  const SETTING_IDS = ['bandAmt', 'camFollowX', 'camFollowY', 'typeBase', 'typeMode', 'typeSecDur', 'typeBody', 'typeStart', 'typeStartDur', 'skipSize', 'skipFont', 'skipDot', 'homeCx', 'homeCy', 'homeW', 'tLight', 'fBlur', 'rgbAmt', 'fLen', 'fCore', 'fGlow', 'fGlowAmt', 'fCount', 'fFlick', 'fTint', 'zoomStart', 'frost', 'reflAmt', 'streakAmt', 'dome', 'mouse', 'ripple', 'rippleDots', 'pressBg', 'pressDots', 'curve', 'tScreen', 'tPower', 'tWait', 'tFrost', 'tHold', 'tMove', 'tPx', 'tBloom', 'tWarp', 'pRecede', 'pMerge', 'tAmb', 'pCurve', 'silAmt', 'pBar', 'pZoom2', 'dotGap', 'dotSize', 'pressLag', 'pressLife', 'roomAmt', 'roomBlur', 'typeAccel', 'typeBeat', 'typeHome', 'homeDur', 'homeSway', 'homeSwayAmt', 'homeSwaySpd', 'htGap', 'htFont', 'htSize', 'htBright', 'htGlow', 'htMorph', 'htBack', 'tvLines'];
+  const SETTING_IDS = ['bandAmt', 'camFollowX', 'camFollowY', 'typeBase', 'typeMode', 'typeSecDur', 'typeBody', 'typeStart', 'typeStartDur', 'skipSize', 'skipFont', 'skipDot', 'homeCx', 'homeCy', 'homeW', 'tLight', 'fBlur', 'rgbAmt', 'fLen', 'fCore', 'fGlow', 'fGlowAmt', 'fCount', 'fFlick', 'fTint', 'zoomStart', 'frost', 'reflAmt', 'streakAmt', 'dome', 'mouse', 'ripple', 'rippleDots', 'pressBg', 'pressDots', 'curve', 'tScreen', 'tPower', 'tWait', 'tFrost', 'tHold', 'tMove', 'tPx', 'tBloom', 'tWarp', 'pRecede', 'pMerge', 'tAmb', 'pCurve', 'silAmt', 'pBar', 'pZoom2', 'dotGap', 'dotSize', 'pressLag', 'pressLife', 'roomAmt', 'roomBlur', 'typeAccel', 'typeBeat', 'typeHome', 'homeDur', 'homeSway', 'homeSwayAmt', 'homeSwaySpd', 'htGap', 'htFont', 'htSize', 'htBright', 'htGlow', 'htMorph', 'htBack', 'tvLines', 'endMode'];
   const STORE_KEY = 'ozhertz-opening-settings';
   function collectSettings() { const o = { v: 4 }; for (const id of SETTING_IDS) { const el = document.getElementById(id); if (el) o[id] = el.type === 'checkbox' ? el.checked : el.value; } return o; }
   function saveSettings() { try { localStorage.setItem(STORE_KEY, JSON.stringify(collectSettings())); } catch (e) {} }
@@ -1441,7 +1462,9 @@ body{padding:0;display:flex;flex-direction:column;min-height:100vh;min-height:10
   reelBuild();
   // each clip is there as H.264 .mp4 and VP9 .webm (no extension in REEL): browsers without H.264 take the webm
   const REEL_EXT = document.createElement('video').canPlayType('video/mp4; codecs="avc1.4D401F"') ? '.mp4' : '.webm';
-  const reel = { fails: 0, v: [0, 1].map(() => { const v = document.createElement('video'); v.muted = true; v.defaultMuted = true; v.playsInline = true; v.setAttribute('playsinline', ''); v.preload = 'auto'; return v; }),
+  const reel = { fails: 0, v: [0, 1].map(() => { const v = document.createElement('video'); v.muted = true; v.defaultMuted = true; v.playsInline = true; v.setAttribute('playsinline', ''); v.preload = 'auto';
+    if ('requestVideoFrameCallback' in v) { v._nf = true; const cb = () => { v._nf = true; v.requestVideoFrameCallback(cb); }; v.requestVideoFrameCallback(cb); }   // a new frame to upload
+    return v; }),
     cur: 0, first: [...REEL.first], pool: [], queue: [], hist: [], last: null, cutT: -9, has: false, clip: [null, null], started: false };
   introGate = !reduce && !!(REEL.first[0] && REEL.first[0].intro); introT = performance.now();
   // the next clip: HOME's fixed opening first; then, each pick avoids the works of the last two clips (so the same work
@@ -1513,7 +1536,9 @@ body{padding:0;display:flex;flex-direction:column;min-height:100vh;min-height:10
   function reelFrame() {
     const v = reel.v[reel.cur];
     if (!reel.started || v.readyState < 2 || !gl || !glTex) return null;
-    gl.bindTexture(gl.TEXTURE_2D, glTex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, v); reel.has = true;
+    // upload only when the video has shown a new frame (about 30 a second), not on every display frame
+    if (v._nf === undefined || v._nf || reel.upTex !== v) { gl.bindTexture(gl.TEXTURE_2D, glTex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, v); v._nf = v._nf === undefined ? undefined : false; reel.upTex = v; }
+    reel.has = true;
     return v;
   }
 
@@ -2749,18 +2774,206 @@ body{padding:0;display:flex;flex-direction:column;min-height:100vh;min-height:10
   // ---------- CONTACT: the business card on the screen ----------
   const contactEl = document.getElementById('contact');
   function sizeContact() { contactEl.style.setProperty('--cs', (stage.getBoundingClientRect().height * 0.84 / 900).toFixed(4)); }
+  // ---------- THE END: an ending (credits as light dots) before the card. Three ways to try, picked in settings ⑦ ----------
+  // A: credits roll up, then their dots gather into the card's outline and the card switches on
+  // B: credits, then a broadcast sign-off (colour bars), the set switches off to a dot, and on again with the card
+  // C: credits on the left, a small screen of the works on the right; at the end that screen becomes the card
+  // The words are Claude's draft from the profile's facts (to be confirmed).
+  const END_CREDITS = [
+    { h: 'HOME', s: '졸업작품 · 3D 애니메이션 · 2026' },
+    { k: '기획 · 스토리보드', v: '이혁진 (스토리보드 공동)' },
+    { k: '3D 모델링 · 리깅', v: '이혁진 (공동)' },
+    { k: 'AI 영상 · 일관성 조정', v: '이혁진' },
+    { k: '후편집 · 사운드 · AI 이펙트', v: '이혁진' },
+    { gap: 1 },
+    { h: 'SOULWANDER', s: 'Steam 스토어 트레일러 · 2025' },
+    { k: '기획 · 연출 · 제작', v: '이혁진' },
+    { gap: 1 },
+    { h: 'TOOLS' },
+    { c: 'Maya · Photoshop · After Effects · Premiere Pro' },
+    { c: 'Seedance · Veo · Runway · Midjourney · ComfyUI' },
+    { gap: 2 },
+    { c: '봐 주셔서 감사합니다' },
+    { gap: 2 },
+    { name: '이혁진', s: 'OzHertz' },
+  ];
+  const endCv = document.getElementById('endCv'), endX = endCv.getContext('2d');
+  const END = { on: false, mode: 'A', t0: 0, raf: 0, lines: null, rollEnd: 0, vid: null, clips: [], ck: 0, cT: 0, frozen: null };
+  // a line of text → lit pixels of a small bitmap (each pixel becomes one light dot), like the profile's dot text
+  function textBits(str, px, weight = 500) {
+    const c = document.createElement('canvas'), x = c.getContext('2d'), font = `${weight} ${px}px "IBM Plex Sans KR", "Apple SD Gothic Neo", sans-serif`;
+    x.font = font; const w = Math.ceil(x.measureText(str).width) + 2, h = Math.ceil(px * 1.35);
+    c.width = w; c.height = h; x.font = font; x.fillStyle = '#fff'; x.textBaseline = 'middle'; x.fillText(str, 1, h / 2);
+    const d = x.getImageData(0, 0, w, h).data, pts = [];
+    for (let y = 0; y < h; y++) for (let xx = 0; xx < w; xx++) if (d[(y * w + xx) * 4 + 3] > 115) pts.push([xx, y]);
+    return { w, h, pts };
+  }
+  function glyphBits(text) {                        // the menu's own 5×7 letters (THE END)
+    const pts = []; let cx = 0;
+    for (const ch of text) { if (ch === ' ') { cx += 4; continue; } const g = GLYPHS[ch]; if (!g) continue;
+      for (let fy = 0; fy < 7; fy++) for (let fx = 0; fx < 5; fx++) if (g[fy][fx] === '1') pts.push([cx + fx, fy]); cx += 7; }
+    return { w: cx - 2, h: 7, pts };
+  }
+  // lay the credits out once per size: rows of dots at [x, y] in stage px, y measured from the top of the roll
+  function endLayout(colX) {
+    const P = Math.max(2, H * 0.0068), out = []; let y = 0;
+    const put = (b, x0, kind) => { out.push({ y, kind, pts: b.pts.map(([x, yy]) => [x0 + x * P, y + yy * P]), h: b.h * P }); };
+    for (const L of END_CREDITS) {
+      if (L.gap) { y += P * 9 * L.gap; continue; }
+      if (L.h) { const b = textBits(L.h, 15, 600); put(b, colX - b.w * P / 2, 'h'); y += b.h * P + P * 2;
+        if (L.s) { const s2 = textBits(L.s, 10, 400); put(s2, colX - s2.w * P / 2, 's'); y += s2.h * P; } y += P * 6; continue; }
+      if (L.k) { const a = textBits(L.k, 10, 400), b = textBits(L.v, 10, 500); put(a, colX - P * 3 - a.w * P, 'k'); put(b, colX + P * 3, 'v'); y += Math.max(a.h, b.h) * P + P * 3; continue; }
+      if (L.c) { const b = textBits(L.c, 10, 400); put(b, colX - b.w * P / 2, 'v'); y += b.h * P + P * 3; continue; }
+      if (L.name) { const b = textBits(L.name, 18, 600); put(b, colX - b.w * P / 2, 'name'); const nameY = y; y += b.h * P + P * 2;
+        const s2 = textBits(L.s, 11, 500); put(s2, colX - s2.w * P / 2, 'sub'); y += s2.h * P; out.nameMid = (nameY + y) / 2; }
+    }
+    out.P = P; out.total = y; return out;
+  }
+  const END_COL = { h: [255, 214, 160], s: [150, 162, 186], k: [150, 162, 186], v: [232, 240, 255], name: [255, 214, 160], sub: [214, 196, 168] };
+  function dotsAt(pts, dx, dy, P, rgb, a, list) {   // draw (or collect) dots, bent by the CRT bulge
+    if (a <= 0.003) return;
+    endX.fillStyle = `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${a.toFixed(3)})`; endX.beginPath(); const d = P * DOT_SIZE * 1.05;
+    for (const [x, y] of pts) { const sx = x + dx, sy = y + dy; if (sy < -P || sy > H + P) continue;
+      const [bx, by] = bulge(sx, sy); endX.rect(bx - d / 2, by - d / 2, d, d); if (list) list.push([bx, by, rgb]); }
+    endX.fill();
+  }
+  function cardRect() {                              // where the card sits, in stage px
+    const c = contactEl.querySelector('.ct-card'), r = c.getBoundingClientRect(), s = stage.getBoundingClientRect(), k = W / s.width;
+    return { x: (r.left - s.left) * k, y: (r.top - s.top) * k, w: r.width * k, h: r.height * k };
+  }
+  function endReveal() {                             // the card comes up the way it always has (its own switch-on)
+    contactEl.classList.remove('ending'); const ci = contactEl.querySelector('.ct-in'); ci.style.animation = 'none'; void ci.offsetWidth; ci.style.animation = '';
+    document.getElementById('endSr').textContent = '명함 · 연락처';
+  }
+  function endStop() { END.on = false; cancelAnimationFrame(END.raf); endX.setTransform(1, 0, 0, 1, 0, 0); endX.clearRect(0, 0, endCv.width, endCv.height); if (END.vid) END.vid.pause(); }
+  function endSkip() { if (!END.on) return; endStop(); endReveal(); }
+  function endStart() {
+    END.mode = document.getElementById('endMode')?.value || 'A';
+    if (END.mode === 'none' || reduce) { endReveal(); return; }
+    contactEl.classList.add('ending'); END.on = true; END.t0 = performance.now() / 1000; END.frozen = null; END.stopT = 0; END.fT = 0;
+    endCv.width = Math.round(W * dpr); endCv.height = Math.round(H * dpr);
+    END.lines = endLayout(END.mode === 'C' ? W * 0.29 : W / 2);
+    { const TP = Math.max(3, H * 0.016), g = glyphBits('THE END'); END.title = { w: g.w * TP, h: g.h * TP, P: TP, pts: g.pts.map(([x, y]) => [x * TP, y * TP]) }; }
+    END.speed = (H + END.lines.P * 4 + END.lines.nameMid - H / 2) / (END.mode === 'B' ? 4.5 : 9);   // A·C: the name reaches the middle in about 9 s
+    document.getElementById('endSr').textContent = 'THE END — 엔딩 크레딧';
+    if (END.mode === 'C') {                                          // the works, a second and a half each, on the small screen
+      if (!END.vid) { const v = END.vid = document.createElement('video'); v.muted = true; v.defaultMuted = true; v.playsInline = true; v.setAttribute('muted', ''); v.setAttribute('playsinline', ''); }
+      const byWork = {}; REEL_DEF.map(reelOf).filter(c => c.on && !c.intro).forEach(c => { (byWork[c.work] ||= []).push(c); });
+      END.clips = Object.values(byWork).map(l => l[Math.floor(Math.random() * l.length)]).sort(() => Math.random() - 0.5); END.ck = -1; END.cT = 0;
+    }
+    END.raf = requestAnimationFrame(endFrame);
+  }
+  function endNextClip() {
+    if (!END.clips.length) return; END.ck = (END.ck + 1) % END.clips.length; const c = END.clips[END.ck], v = END.vid;
+    v.src = c.src + REEL_EXT; v.load(); v.onloadedmetadata = () => { v.currentTime = c.a + 0.3; v.play().catch(() => {}); }; END.cT = performance.now() / 1000;
+  }
+  function endFrame() {
+    if (!END.on) return; END.raf = requestAnimationFrame(endFrame);
+    const e = performance.now() / 1000 - END.t0, L = END.lines, P = L.P;
+    endX.setTransform(dpr, 0, 0, dpr, 0, 0); endX.clearRect(0, 0, W, H);
+    endX.shadowColor = 'rgba(190,210,255,.85)'; endX.shadowBlur = Math.max(2, P * 1.3);
+    // THE END: lights up dot by dot in the middle, holds, then rides up ahead of the credits
+    const tb = END.title, TP = tb.P, tx = (END.mode === 'C' ? W * 0.29 : W / 2) - tb.w / 2;
+    const T_IN = 0.3, T_ROLL = 2.1, rollY = Math.max(0, e - T_ROLL) * END.speed;
+    const titleY = H / 2 - tb.h / 2 - rollY, litN = Math.floor(tb.pts.length * clamp01((e - T_IN) / 0.7));
+    dotsAt(tb.pts.slice(0, litN), tx, titleY, TP, [240, 246, 255], 1);
+    // the roll: starts just below the screen and goes up; in A and C it stops with the name in the middle
+    const startY = H + P * 4, stopRoll = L.nameMid !== undefined ? (startY + L.nameMid - H / 2) : Infinity;
+    const roll = END.mode === 'B' ? rollY : Math.min(rollY, stopRoll), stopped = END.mode !== 'B' && rollY >= stopRoll;
+    if (stopped && !END.stopT) END.stopT = e;
+    const hold = END.stopT ? e - END.stopT : 0, collect = (END.mode === 'A' && hold > 0.9 && !END.frozen) ? [] : null;
+    if (!END.frozen || END.mode !== 'A') for (const ln of L) {
+      const a = clamp01((e - T_ROLL) / 0.3) * (END.mode === 'B' ? 1 - clamp01((e - 7.2) / 0.5) : 1);
+      dotsAt(ln.pts, 0, startY - roll, P, END_COL[ln.kind] || END_COL.v, a, collect);
+    }
+    if (END.mode === 'A') endA(e, hold, collect, P);
+    else if (END.mode === 'B') endB(e, P);
+    else endC(e, hold, P);
+  }
+  // A: the dots on screen fly to the card's outline (a shell of light), flash, and the card switches on
+  function endA(e, hold, collect, P) {
+    if (collect) {                                     // freeze what is on screen, pick the dots, give each a place on the outline
+      const r = cardRect(), per = 2 * (r.w + r.h), pick = collect.filter((_, i) => i % Math.max(1, Math.ceil(collect.length / 700)) === 0);
+      END.frozen = pick.map((p, i) => { let s = (i / pick.length) * per; let tx, ty;
+        if (s < r.w) { tx = r.x + s; ty = r.y; } else if ((s -= r.w) < r.h) { tx = r.x + r.w; ty = r.y + s; } else if ((s -= r.h) < r.w) { tx = r.x + r.w - s; ty = r.y + r.h; } else { s -= r.w; tx = r.x; ty = r.y + r.h - s; }
+        return { x: p[0], y: p[1], tx, ty, rgb: p[2], dl: Math.random() * 0.35 }; });
+      END.fT = e;
+    }
+    if (!END.frozen) return;
+    const g = e - END.fT, d = P * DOT_SIZE * 1.05;
+    for (const f of END.frozen) {
+      const u = clamp01((g - f.dl) / 1.1), k = u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+      const x = f.x + (f.tx - f.x) * k, y = f.y + (f.ty - f.y) * k, a = 1 - clamp01((g - 1.75) / 0.35);
+      endX.fillStyle = `rgba(${u >= 1 ? '255,226,190' : f.rgb.join(',')},${a.toFixed(3)})`; endX.fillRect(x - d / 2, y - d / 2, d, d);
+    }
+    if (g > 1.5 && g < 1.75) { const r = cardRect(); endX.strokeStyle = `rgba(255,226,190,${(0.9 * (1 - (g - 1.5) / 0.25)).toFixed(3)})`; endX.lineWidth = P; endX.strokeRect(r.x, r.y, r.w, r.h); }
+    if (g > 1.6 && contactEl.classList.contains('ending')) endReveal();
+    if (g > 2.2) endStop();
+  }
+  // B: after the credits, colour bars and a sign-off; then the set switches off to a dot, and the card comes on
+  const BARS = ['#c0c0c0', '#c0c000', '#00c0c0', '#00c000', '#c000c0', '#c00000', '#0000c0'];
+  let bBits = null;
+  function endB(e, P) {
+    const T_BARS = 7.4, T_OFF = 10.0, T_ON = 11.0;
+    if (e < T_BARS) return;
+    bBits ||= [textBits('방송을 마칩니다', 13, 600), textBits('END OF TRANSMISSION · OzHertz', 9, 500)];
+    const off = clamp01((e - T_OFF) / 0.45);           // switching off: squash to a line, then the line to a dot
+    endX.save(); endX.shadowBlur = 0;
+    const sy = off < 0.6 ? 1 - off / 0.6 * 0.995 : 0.005, sx = off < 0.6 ? 1 : 1 - (off - 0.6) / 0.4 * 0.99;
+    endX.translate(W / 2, H / 2); endX.scale(sx, sy); endX.translate(-W / 2, -H / 2);
+    if (e < T_OFF + 0.45) {
+      const a = clamp01((e - T_BARS) / 0.25), bw = W / BARS.length;
+      endX.globalAlpha = a; BARS.forEach((c, i) => { endX.fillStyle = c; endX.fillRect(i * bw, 0, bw + 1, H * 0.68); });
+      const low = ['#0000c0', '#111', '#c000c0', '#111', '#00c0c0', '#111', '#c0c0c0']; low.forEach((c, i) => { endX.fillStyle = c; endX.fillRect(i * bw, H * 0.68, bw + 1, H * 0.08); });
+      endX.fillStyle = '#0a0a0e'; endX.fillRect(0, H * 0.76, W, H * 0.24);
+      endX.fillStyle = 'rgba(0,0,0,.25)'; for (let y = 0; y < H; y += 3) endX.fillRect(0, y, W, 1);          // scan lines
+      const [t1, t2] = bBits, Q = Math.max(2, H * 0.0068);
+      endX.shadowColor = 'rgba(190,210,255,.85)'; endX.shadowBlur = Q;
+      endX.fillStyle = 'rgba(240,246,255,.95)'; for (const [x, y] of t1.pts) endX.fillRect(W / 2 - t1.w * Q / 2 + x * Q, H * 0.8 + y * Q, Q * 0.62, Q * 0.62);
+      endX.fillStyle = 'rgba(160,172,196,.95)'; for (const [x, y] of t2.pts) endX.fillRect(W / 2 - t2.w * Q / 2 + x * Q, H * 0.8 + t1.h * Q + Q * 2 + y * Q, Q * 0.62, Q * 0.62);
+    }
+    endX.restore();
+    if (off > 0 && e < T_OFF + 0.8) { const g = 1 - clamp01((e - T_OFF - 0.45) / 0.35); endX.fillStyle = `rgba(255,255,255,${g.toFixed(3)})`; endX.beginPath(); endX.arc(W / 2, H / 2, Math.max(1.5, H * 0.006), 0, 7); endX.fill(); }
+    if (e > T_ON && contactEl.classList.contains('ending')) { endReveal(); endStop(); }
+  }
+  // C: a small screen of the works beside the credits; when the roll stops it grows into the card
+  function endC(e, hold, P) {
+    const box0 = { w: W * 0.3, h: W * 0.3 * 9 / 16 }; box0.x = W * 0.79 - box0.w / 2; box0.y = H / 2 - box0.h / 2;
+    const on = clamp01((e - 1.6) / 0.4);
+    if (on <= 0) return;
+    if (END.ck < 0 || (performance.now() / 1000 - END.cT > 1.6 && hold < 0.6)) endNextClip();
+    const g = clamp01((hold - 0.7) / 0.9), k = g < 0.5 ? 4 * g * g * g : 1 - Math.pow(-2 * g + 2, 3) / 2, r = cardRect();
+    const b = { x: box0.x + (r.x - box0.x) * k, y: box0.y + (r.y - box0.y) * k, w: box0.w + (r.w - box0.w) * k, h: box0.h + (r.h - box0.h) * k };
+    endX.save(); endX.shadowBlur = 0;
+    const sh = Math.max(0.02, on);                      // switches on like a set: a line opening up
+    endX.translate(0, b.y + b.h / 2); endX.scale(1, sh); endX.translate(0, -(b.y + b.h / 2));
+    endX.fillStyle = '#050608'; endX.fillRect(b.x, b.y, b.w, b.h);
+    const v = END.vid; if (v && v.readyState >= 2 && v.videoWidth) {
+      const ar = b.w / b.h, vw = v.videoWidth, vh = v.videoHeight, cw = Math.min(vw, vh * ar), ch = cw / ar;
+      endX.globalAlpha = 1 - clamp01((g - 0.6) / 0.4); endX.drawImage(v, (vw - cw) / 2, (vh - ch) / 2, cw, ch, b.x, b.y, b.w, b.h); endX.globalAlpha = 1;
+    }
+    endX.fillStyle = 'rgba(0,0,0,.22)'; for (let y = b.y; y < b.y + b.h; y += 3) endX.fillRect(b.x, y, b.w, 1);
+    if (g > 0.6) { endX.fillStyle = `rgba(255,236,210,${(0.85 * clamp01((g - 0.6) / 0.4)).toFixed(3)})`; endX.fillRect(b.x, b.y, b.w, b.h); }   // washes to light as it lands
+    endX.strokeStyle = 'rgba(223,233,255,.55)'; endX.lineWidth = Math.max(1, P * 0.5); endX.strokeRect(b.x, b.y, b.w, b.h);
+    endX.restore();
+    if (g >= 1 && contactEl.classList.contains('ending')) { endReveal(); }
+    if (g >= 1 && hold > 1.9) endStop();
+  }
   function openContact() {
     if (MODE !== 'menu') return;
     MODE = 'contact'; sizeContact(); contactEl.hidden = false; stage.classList.add('contacting');
+    endStart();
     document.getElementById('ctBack').focus({ preventScroll: true });
   }
   function closeContact() {
     if (MODE !== 'contact') return;
+    endStop(); contactEl.classList.remove('ending');
     contactEl.hidden = true; stage.classList.remove('contacting'); MODE = 'menu';
     items[2].focus({ preventScroll: true });
   }
   document.getElementById('ctBack').addEventListener('click', closeContact);
-  document.getElementById('ctScrim').addEventListener('click', closeContact);
+  document.getElementById('ctScrim').addEventListener('click', () => { if (END.on) endSkip(); else closeContact(); });   // during the ending a click skips to the card
+  document.getElementById('endTry').addEventListener('click', () => { if (MODE === 'menu' && !HOME.active) { stage.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); openContact(); } });
   addEventListener('keydown', e => { if (e.key === 'Escape' && MODE === 'contact') { e.stopImmediatePropagation(); closeContact(); } }, true);
   addEventListener('resize', () => { if (MODE === 'contact') sizeContact(); });
   for (const [id, out, fmt, rebuild] of [['dotGap', 'oDotGap', v => (+v).toFixed(2).replace(/0$/, '') + 'px', true], ['dotSize', 'oDotSize', v => v + '%', false]]) {
@@ -2915,7 +3128,11 @@ body{padding:0;display:flex;flex-direction:column;min-height:100vh;min-height:10
   // one <video> per set; a clip runs from its in to its out point, then the next one (a new shuffle each round), with a
   // flicker of static at each cut. They only play while HOME is up; the last good frame stays while the next one loads.
   const CATP = [0, 1, 2].map(() => { const v = document.createElement('video'); v.muted = true; v.defaultMuted = true; v.playsInline = true; v.preload = 'auto';
-    v.setAttribute('muted', ''); v.setAttribute('playsinline', ''); return { v, list: [], k: -1, cut: -9, since: 0, run: false, frame: null }; });
+    v.setAttribute('muted', ''); v.setAttribute('playsinline', '');
+    const P = { v, list: [], k: -1, cut: -9, since: 0, run: false, frame: null, newFrame: false, drawnOn: 0 };
+    if ('requestVideoFrameCallback' in v) { const cb = () => { P.newFrame = true; v.requestVideoFrameCallback(cb); }; v.requestVideoFrameCallback(cb); }
+    else { let lt = 0; v.addEventListener('timeupdate', () => {}); P.poll = () => { const n = performance.now(); if (n - lt > 33) { lt = n; P.newFrame = true; } }; }
+    return P; });
   function catNext(P, i) {
     if (P.k + 1 >= P.list.length || P.k < 0) {           // a new round, shuffled (not starting on the clip that just played)
       const prev = P.list[P.k]; P.list = REEL_DEF.map(reelOf).filter(c => c.on && !c.intro && catOf(c.work) === CATS[i].label);
@@ -2930,6 +3147,7 @@ body{padding:0;display:flex;flex-direction:column;min-height:100vh;min-height:10
   function catTick() {
     const nowS = performance.now() / 1000;
     CATP.forEach((P, i) => {
+      if (P.poll) P.poll();
       if (!P.run) { P.run = true; P.k = -1; catNext(P, i); return; }
       const c = P.list[P.k]; if (!c) return;
       if (document.hidden) return;
@@ -2938,22 +3156,34 @@ body{padding:0;display:flex;flex-direction:column;min-height:100vh;min-height:10
   }
   function catStop() { CATP.forEach(P => { if (!P.run) return; P.run = false; P.v.pause(); }); }
   document.addEventListener('visibilitychange', () => CATP.forEach(P => { if (P.run) { if (document.hidden) P.v.pause(); else { P.since = performance.now() / 1000; P.v.play().catch(() => {}); } } }));
+  // drawn only when something changed (a new video frame, switching on, a cut's static, hover): returns null otherwise,
+  // so drawSet can reuse the screen it already put into perspective
   function drawSetScreen(i, on) {
-    const c = SCREENS[i - 1], x = c.getContext('2d'), w = c.width, h = c.height, hot = HOME.hover === i;
+    const c = SCREENS[i - 1], x = c.getContext('2d'), w = c.width, h = c.height, hot = HOME.hover === i, P = CATP[i - 1];
+    const cutting = performance.now() / 1000 - P.cut < 0.2;
+    if (on >= 1 && !hot && !cutting && !P.newFrame && P.drawnOn >= 1 && !P.wasHot) return null;
+    P.drawnOn = on; P.wasHot = hot;
     x.setTransform(1, 0, 0, 1, 0, 0); x.fillStyle = '#050608'; x.fillRect(0, 0, w, h);
     if (on <= 0) return c;
     if (on < 0.35) { const img = x.createImageData(w, h); for (let p = 0; p < img.data.length; p += 4) { const v = Math.random() < 0.5 ? Math.random() * 130 * (on / 0.35) : 0; img.data[p] = img.data[p + 1] = img.data[p + 2] = v; img.data[p + 3] = 255; } x.putImageData(img, 0, 0); return c; }
     const k = clamp01((on - 0.35) / 0.3), sy = Math.max(0.01, k * k);
     x.save(); x.translate(w / 2, h / 2); x.scale(1, sy); x.translate(-w / 2, -h / 2);
-    const P = CATP[i - 1], pv = P.v, bright = `brightness(${(1 + 3 * (1 - k) + (hot ? 0.25 : 0)).toFixed(2)})`;
-    if (P.run && pv.readyState >= 2 && pv.videoWidth) {       // the category's clip, cut to the set's 4:3 screen
+    const pv = P.v, boost = 3 * (1 - k) + (hot ? 0.25 : 0);   // brighter while it switches on (added light, no canvas filter: those are slow)
+    if (P.run && P.newFrame && pv.readyState >= 2 && pv.videoWidth) {   // the category's clip, cut to the set's 4:3 screen
       const vh = pv.videoHeight, sw = Math.min(pv.videoWidth, vh * 4 / 3);
       if (!P.frame) { P.frame = document.createElement('canvas'); P.frame.width = w; P.frame.height = h; }
-      const fx = P.frame.getContext('2d'); fx.drawImage(pv, (pv.videoWidth - sw) / 2, 0, sw, vh, 0, 0, w, h); P.has = true;
+      P.frame.getContext('2d').drawImage(pv, (pv.videoWidth - sw) / 2, 0, sw, vh, 0, 0, w, h); P.has = true;
     }
-    if (P.has) { x.filter = bright; x.drawImage(P.frame, 0, 0, w, h); x.filter = 'none'; }
-    else if (kvReady) { const [cx, cy, cw] = CROPS[i - 1], sw = KV.width * cw, sh = sw * 3 / 4; x.filter = bright; x.drawImage(KV, KV.width * cx, KV.height * cy, sw, sh, 0, 0, w, h); x.filter = 'none'; }
+    P.newFrame = false;
+    const pic = P.has ? [P.frame, 0, 0, w, h] : kvReady ? (() => { const [cx, cy, cw] = CROPS[i - 1], sw = KV.width * cw; return [KV, KV.width * cx, KV.height * cy, sw, sw * 3 / 4]; })() : null;
+    if (pic) {
+      x.drawImage(pic[0], pic[1], pic[2], pic[3], pic[4], 0, 0, w, h);
+      if (boost > 0) { x.globalCompositeOperation = 'lighter'; x.globalAlpha = Math.min(1, boost); x.drawImage(pic[0], pic[1], pic[2], pic[3], pic[4], 0, 0, w, h);
+        if (boost > 1) { x.globalAlpha = Math.min(1, (boost - 1) / 3); x.fillStyle = '#fff'; x.fillRect(0, 0, w, h); }
+        x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1; }
+    }
     const cutA = 1 - (performance.now() / 1000 - P.cut) / 0.16;  // a flicker of static at each cut, like the main screen
+    if (cutA > 0) P.newFrame = true;                          // keep redrawing through the static
     if (cutA > 0) { for (let n = 0; n < 260; n++) { const v = Math.random() * 200 | 0; x.fillStyle = `rgba(${v},${v},${v},${(0.85 * cutA).toFixed(2)})`; x.fillRect(Math.random() * w, Math.random() * h, 6, 2); } }
     x.restore();
     x.fillStyle = 'rgba(0,0,0,.22)'; for (let y = 0; y < h; y += 3) x.fillRect(0, y, w, 1);
@@ -3002,6 +3232,14 @@ body{padding:0;display:flex;flex-direction:column;min-height:100vh;min-height:10
     tv.H ||= homog9(SQ, tv.quad);
     const [x0, y0, x1, y1] = tv.bbox, res = o.res || 1, BW = Math.ceil((x1 - x0) * res), BH = Math.ceil((y1 - y0) * res);
     if (BW < 2 || BH < 2) return;
+    // keep: the warped screen is kept per set; reuse: the picture is the same as last time, so draw the kept one
+    // (the warp is 96 clipped triangles, the expensive part; sizes are compared loosely so the camera's sway doesn't redo it)
+    const K = tv._sc;
+    if (o.reuse && K && Math.abs(K.res - res) / res < 0.15) {
+      ctx.drawImage(K.cv, 0, 0, K.BW, K.BH, x0, y0, K.BW / K.res, K.BH / K.res);
+      if (o.glass > 0) { ctx.save(); ctx.globalAlpha = o.glass; ctx.drawImage(tv.glass, 0, 0); ctx.restore(); }
+      return;
+    }
     if (sbuf.width < BW || sbuf.height < BH) { sbuf.width = Math.max(sbuf.width, BW); sbuf.height = Math.max(sbuf.height, BH); }
     sbx.setTransform(1, 0, 0, 1, 0, 0); sbx.globalCompositeOperation = 'source-over'; sbx.clearRect(0, 0, BW + 2, BH + 2);
     sbx.setTransform(res, 0, 0, res, -x0 * res, -y0 * res);
@@ -3023,6 +3261,12 @@ body{padding:0;display:flex;flex-direction:column;min-height:100vh;min-height:10
       sbx.fillStyle = g; sbx.fillRect(x0, y0, x1 - x0, y1 - y0);
     }
     sbx.globalCompositeOperation = 'destination-in'; sbx.drawImage(tv.mask, 0, 0);
+    if (o.keep) {
+      const k2 = tv._sc ||= { cv: document.createElement('canvas') };
+      if (k2.cv.width < BW || k2.cv.height < BH) { k2.cv.width = BW; k2.cv.height = BH; }
+      const kx = k2.cv.getContext('2d'); kx.clearRect(0, 0, k2.cv.width, k2.cv.height); kx.drawImage(sbuf, 0, 0, BW, BH, 0, 0, BW, BH);
+      k2.BW = BW; k2.BH = BH; k2.res = res;
+    }
     ctx.drawImage(sbuf, 0, 0, BW, BH, x0, y0, BW / res, BH / res);
     if (o.glass > 0) { ctx.save(); ctx.globalAlpha = o.glass; ctx.drawImage(tv.glass, 0, 0); ctx.restore(); }
   }
@@ -3046,7 +3290,8 @@ body{padding:0;display:flex;flex-direction:column;min-height:100vh;min-height:10
     X.drawImage(t.glass, 0, 0);
     if (on > 0) {                                     // switching on: the picture fades in over the dark glass
       X.globalAlpha = clamp01(on / 0.12) * fa;
-      drawScreen(X, t, drawSetScreen(i, on), 320, 240, { bulge: 0.06, vign: 0.25, glass: 0.4, res: Math.min(1, f.k * HD * 1.1) });
+      const scr = drawSetScreen(i, on), res = Math.min(1, f.k * HD * 1.1);
+      drawScreen(X, t, scr || SCREENS[i - 1], 320, 240, { bulge: 0.06, vign: 0.25, glass: 0.4, res, keep: true, reuse: !scr });
       X.globalAlpha = fa;
     }
     X.drawImage(t.f, 0, 0);
