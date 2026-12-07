@@ -627,10 +627,10 @@ body{padding:0;display:flex;flex-direction:column;min-height:100vh;min-height:10
   <div class="timing">
     <label for="endMode">엔딩 연출 (THE END를 누르면)
       <select id="endMode" style="grid-column: 1 / -1; font: inherit; font-size: 13px; color: var(--ink); background: rgba(255,255,255,.05); border: 1px solid var(--line); border-radius: 4px; padding: 6px 8px;">
-        <option value="A" selected>A · 크레딧이 올라가고 → 도트가 모여 명함</option>
+        <option value="A">A · 크레딧이 올라가고 → 도트가 모여 명함</option>
         <option value="B">B · 크레딧 → 방송 종료 화면 → 꺼졌다 켜지며 명함</option>
         <option value="C">C · 크레딧 + 옆 화면에 작품 장면 → 그 화면이 명함으로</option>
-        <option value="D">D · 컬러바 → 줌아웃, 수많은 TV가 픽셀이 되어 명함</option>
+        <option value="D" selected>D · 누르자마자 컬러바 → 바로 줌아웃, 수많은 TV가 픽셀이 되어 명함</option>
         <option value="none">없음 · 바로 명함 (이전 방식)</option>
       </select>
     </label>
@@ -2851,7 +2851,7 @@ body{padding:0;display:flex;flex-direction:column;min-height:100vh;min-height:10
   function endStop() { END.on = false; endCv.style.opacity = ''; if (END.d) { END.d.vids.forEach(v => { v.pause(); v.removeAttribute('src'); v.load(); }); END.d = null; } cancelAnimationFrame(END.raf); endX.setTransform(1, 0, 0, 1, 0, 0); endX.clearRect(0, 0, endCv.width, endCv.height); if (END.vid) END.vid.pause(); }
   function endSkip() { if (!END.on) return; endStop(); endReveal(); }
   function endStart() {
-    END.mode = document.getElementById('endMode')?.value || 'A';
+    END.mode = document.getElementById('endMode')?.value || 'D';
     if (END.mode === 'none' || reduce) { endReveal(); return; }
     contactEl.classList.add('ending'); END.on = true; END.t0 = performance.now() / 1000; END.frozen = null; END.stopT = 0; END.fT = 0; END.dT = 0;
     if (END.mode === 'D') dPrep();
@@ -2913,8 +2913,10 @@ body{padding:0;display:flex;flex-direction:column;min-height:100vh;min-height:10
       X.fillStyle = 'rgba(160,172,196,.95)'; for (const [a, b] of t2.pts) X.fillRect(x + w / 2 - t2.w * Q / 2 + a * Q, y + h * 0.8 + t1.h * Q + Q * 2 + b * Q, Q * 0.62, Q * 0.62); }
     if (w > 60) { X.fillStyle = 'rgba(0,0,0,.22)'; const st = Math.max(2, h / 180); for (let yy = y; yy < y + h; yy += st * 1.5) X.fillRect(x, yy, w, Math.max(0.6, st * 0.5)); }
   }
+  // fetched a few seconds after the page opens (small: the thumbnails 130 KB, the card's two SVGs), so D can begin at once
+  setTimeout(() => { const i = new Image(); i.src = 'reel/atlas.jpg'; for (const f of ['card/logo_p_fone.svg', 'card/qr_p_fone.svg']) { const j = new Image(); j.src = f; } }, 6000);
   function endD(e, P) {
-    const T_SNAP = 7.4, T_ZOOM = 8.5, ZD = 7.0, d = dPrep();
+    const T_SNAP = 0, T_ZOOM = 0.45, ZD = 7.0, d = dPrep();   // the bars snap on at once, the pull-back starts right away
     if (e < T_SNAP) return;
     endX.save(); endX.shadowBlur = 0;
     if (e < T_ZOOM || !d.ready || !d.card) { barsAt(endX, 0, 0, W, H, true); endX.restore(); if (e > T_ZOOM + 3) { endReveal(); endStop(); } return; }
@@ -2953,6 +2955,7 @@ body{padding:0;display:flex;flex-direction:column;min-height:100vh;min-height:10
     if (!END.on) return; END.raf = requestAnimationFrame(endFrame);
     const e = performance.now() / 1000 - END.t0, L = END.lines, P = L.P;
     endX.setTransform(dpr, 0, 0, dpr, 0, 0); endX.clearRect(0, 0, W, H);
+    if (END.mode === 'D') { endD(e, P); return; }     // D: no credits, straight to the bars
     endX.shadowColor = 'rgba(190,210,255,.85)'; endX.shadowBlur = Math.max(2, P * 1.3);
     // THE END: lights up dot by dot in the middle, holds, then rides up ahead of the credits
     const tb = END.title, TP = tb.P, tx = (END.mode === 'C' ? W * 0.29 : W / 2) - tb.w / 2;
@@ -2970,7 +2973,6 @@ body{padding:0;display:flex;flex-direction:column;min-height:100vh;min-height:10
     }
     if (END.mode === 'A') endA(e, hold, collect, P);
     else if (END.mode === 'B') endB(e, P);
-    else if (END.mode === 'D') endD(e, P);
     else endC(e, hold, P);
   }
   // A: the dots on screen fly to the card's outline (a shell of light), flash, and the card switches on
